@@ -34,6 +34,7 @@ section!(Central {
     url: String = crate::central::DEFAULT_URL.into(),
     organization: String = String::new(),
     allow_changes: bool = true,
+    allow_remote: bool = true,
 });
 
 impl Central {
@@ -183,6 +184,7 @@ pub const FIELDS: &[Field] = &[
     f("server.url", "server-url", Kind::Text, 0, "Central server"),
     f("server.organization", "organization", Kind::Text, 0, "Organization on the central server (empty = no central server)"),
     f("server.allow_changes", "server-changes", Kind::Bool, 0, "Limits may be changed from the central server"),
+    f("server.allow_remote", "remote-control", Kind::Bool, 0, "Administrators of the organization may control this computer"),
     f("kuma.url", "kuma-url", Kind::Secret, 0, "Uptime Kuma push URL"),
     f("kuma.silence_grace_hours", "silence-grace-hours", Kind::Int(48, 72), 0, "Hours of silence before Kuma alerts (48-72)"),
     f("disk_health.enabled", "disk-health", Kind::Bool, 1, "Check hard disk health"),

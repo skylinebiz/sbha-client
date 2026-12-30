@@ -84,7 +84,16 @@ With [sbha-server](https://github.com/skylinebiz/sbha-server), all computers of 
 - **Joining:** the setup asks for the server's address and the organization's name. The computer then waits there until an administrator of the organization accepts it. A short code, shown on both sides, proves that it is the right computer. Until then the server stores nothing about its health.
 - **What is sent:** the check results shown by `sbha status`, including disk models and serial numbers. Never passwords, files or the Kuma URL.
 - **Offline:** readings are kept on the computer, about a month at the usual interval, and sent when the server can be reached again.
-- **What the server can change:** limits, and which checks run. Nothing else: no commands, programs, addresses, names or passwords. The computer itself enforces this and writes every change to its log. `sbha configure --server-changes no` refuses changes altogether.
+- **What the server can change:** limits, which checks run, and whether the remote control app is in use (see below). Nothing else: no commands, programs, addresses, names or passwords. The computer itself enforces this and writes every change to its log. `sbha configure --server-changes no` refuses changes altogether.
+
+## Remote control
+
+If the SBHA remote control app is installed on the computer, SBHA sets it up for the central server by itself and adds the computer to the address book of its organization. Nothing has to be typed.
+
+- It works only when the super admin of the central server switched it on for the organization and an administrator accepted the computer.
+- Only administrators of the same organization can connect, and they also need the password of the computer's remote control app. The central server refuses everybody else.
+- Every session is listed on the central server with name and time.
+- To forbid it on this computer: switch off "Administrators of the organization may control this computer" in the web page, or type `sbha configure --remote-control no`. Nobody can switch it back on from the central server.
 
 ## How alerting with Uptime Kuma works
 

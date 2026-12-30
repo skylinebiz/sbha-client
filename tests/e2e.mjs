@@ -14,7 +14,7 @@ async function until(what, f, seconds = 100) {
 const sbha = (...a) => execFileSync(exe, [...a, "--config", cfg], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 let cookie = "";
 async function call(path, body) {
-  const r = await fetch(base + "/api/" + path, { method: body ? "POST" : "GET", headers: { "X-SBHA": "1", cookie }, body: body && JSON.stringify(body) });
+  const r = await fetch(base + "/page/" + path, { method: body ? "POST" : "GET", headers: { "X-SBHA": "1", cookie }, body: body && JSON.stringify(body) });
   const j = await r.json(); if (!r.ok) throw Error(`${path}: ${r.status} ${j.error}`);
   cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie; return j;
 }

@@ -91,6 +91,8 @@ pub struct Info {
     pub queued: usize,
     pub last: Option<Push>,
     pub changes_allowed: bool,
+    pub remote_installed: bool,
+    pub remote_allowed: bool,
 }
 
 pub fn name_of(cfg: &Config) -> String {
@@ -170,6 +172,8 @@ pub fn info(cfg: &Config, paths: &Paths, state: &State) -> Info {
         queued: state.server_queued,
         last: state.server_last.clone().filter(|_| on),
         changes_allowed: cfg.server.allow_changes,
+        remote_installed: crate::remote::installed(),
+        remote_allowed: cfg.server.allow_remote,
     }
 }
 
@@ -394,6 +398,7 @@ impl Central {
             if last {
                 body["now"] = present(snap);
                 body["limits"] = describe(&cfg, snap);
+                body["remote"] = crate::remote::tell(&cfg, &id.key);
             }
             let (status, j, drift) = post(&url, &id.key, &body)?;
             state.drift = drift.map(|d| (d, now())).or(state.drift);
@@ -427,6 +432,7 @@ impl Central {
             if std::mem::take(&mut probe) || !last {
                 continue;
             }
+            crate::remote::follow(&cfg, &j["remote"]);
             let list: Vec<Change> = j["changes"].as_array().into_iter().flatten().filter_map(|c| serde_json::from_value(c.clone()).ok()).take(100).collect();
             if list.is_empty() || std::mem::replace(&mut again, true) {
                 return Ok(());
@@ -459,7 +465,7 @@ mod tests {
         for yes in ["disk_health.critical_percent", "cpu.enabled", "disk_free.warn_gb", "antivirus.critical"] {
             assert!(allowed(yes), "{yes}");
         }
-        let no = ["agent.name", "agent.interval_seconds", "agent.active_hours_enabled", "kuma.url", "kuma.silence_grace_hours", "server.url", "server.allow_changes", "ui.enabled", "ui.bind", "ui.password", "ui.token", "disk_health.smartctl_path", "backup.path", "http.names", "services.names", "ports.names", "clock.url", "lan.dns_host", "disk_free.exclude", "internet.targets", "nothing", ""];
+        let no = ["agent.name", "agent.interval_seconds", "agent.active_hours_enabled", "kuma.url", "kuma.silence_grace_hours", "server.url", "server.allow_changes", "server.allow_remote", "ui.enabled", "ui.bind", "ui.password", "ui.token", "disk_health.smartctl_path", "backup.path", "http.names", "services.names", "ports.names", "clock.url", "lan.dns_host", "disk_free.exclude", "internet.targets", "nothing", ""];
         for n in no {
             assert!(!allowed(n), "{n}");
         }

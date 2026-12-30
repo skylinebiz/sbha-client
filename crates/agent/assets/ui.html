@@ -144,7 +144,7 @@ function list(q,r){q.textContent="";r.forEach(function(x){add(q,el("span",x[0],"
 function central(s){var v=s.server||{},r=[],l=v.last;
  if(!v.configured)r.push(["Organization","None. This computer works on its own. To connect it, enter your organization in Settings, Advanced."]);
  else{r.push(["Server",v.url],["Organization",v.organization],["State",{waiting:"Waiting until an administrator accepts it there",connected:"Connected",removed:"Removed on the server. To join again, an administrator types: sbha setup",joining:"Not joined yet"}[v.state]]);if(v.pair)r.push(["Code to compare there",v.pair]);
-  if(l)r.push(["Last report",l.ok?"Delivered "+ago(l.at):"Failed: "+l.error]);if(v.queued)r.push(["Kept until it can be sent",v.queued+(v.queued==1?" reading":" readings")]);r.push(["Limits changed there",v.changes_allowed?"Are used here":"Are refused here"])}
+  if(l)r.push(["Last report",l.ok?"Delivered "+ago(l.at):"Failed: "+l.error]);if(v.queued)r.push(["Kept until it can be sent",v.queued+(v.queued==1?" reading":" readings")]);r.push(["Limits changed there",v.changes_allowed?"Are used here":"Are refused here"]);if(v.remote_installed)r.push(["Remote control",v.remote_allowed?"Allowed for administrators of the organization":"Switched off on this computer"])}
  list($("central"),r)}
 function kuma(s){var k=s.kuma,p=k.last_push,r=[];
  if(k.configured){r.push(["Push URL",k.url],["Last heartbeat",!p?"None yet":p.ok?(p.up?"Delivered, status up":"Delivered, status DOWN"):"Failed: "+p.error]);if(p&&p.ok)r.push(["Message",p.message]);else if(k.last_success)r.push(["Last delivered",k.last_success]);

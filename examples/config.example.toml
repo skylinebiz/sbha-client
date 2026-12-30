@@ -21,6 +21,7 @@ silence_grace_hours = 72      # 48-72; Kuma "Heartbeat Interval" = hours x 3600
 url = "https://sbha.adrk.in"
 organization = ""             # as written on the server; empty = no central server
 allow_changes = true          # limits may be changed there (never anything else)
+allow_remote = true           # administrators of the organization may control this computer
 
 [disk_health]                 # Hard disk health
 enabled = true

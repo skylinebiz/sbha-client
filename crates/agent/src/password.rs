@@ -10,7 +10,7 @@ const ROUNDS: u32 = if cfg!(test) { 1000 } else { 600_000 };
 const TRIES: u32 = 5;
 const PAUSE: Duration = Duration::from_secs(60);
 
-fn hex(b: &[u8]) -> String {
+pub fn hex(b: &[u8]) -> String {
     b.iter().fold(String::new(), |s, x| s + &format!("{x:02x}"))
 }
 
