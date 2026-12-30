@@ -2,111 +2,69 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SkylineBiz Health Agent (SBHA)</title>
 <style>
-:root{--bg:#eef2f4;--card:#fff;--ink:#14232b;--dim:#566872;--line:#d8e0e4;--track:#dfe7ea;--ok:#1b7a4b;--okbg:#e2f2e9;--warn:#8a5300;--warnbg:#fdf0d8;--bad:#b3261e;--badbg:#fce5e2;--unk:#566872;--act:#0a5f7d;--acton:#fff;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0e171b;--card:#17232a;--ink:#e4ecef;--dim:#98aab3;--line:#293840;--track:#2b3b44;--ok:#5cc98f;--okbg:#14302a;--warn:#eab054;--warnbg:#35290f;--bad:#ff857a;--badbg:#3c1d1c;--unk:#98aab3;--act:#74c3dd;--acton:#0e171b;color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
-header{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
-header div{max-width:1200px;margin:auto;padding:0 24px;min-height:56px;display:flex;gap:10px 28px;align-items:center}
-header b{display:flex;gap:10px;align-items:center;font-weight:600}header svg{color:var(--act);flex:none}
-header .tabs{align-self:stretch}
-main{max-width:1200px;margin:auto;padding:24px 24px 120px}
-h1{font-size:24px;line-height:1.3;font-weight:600;margin:0;overflow-wrap:anywhere}
-h2{font-size:18px;font-weight:600;margin:32px 0 10px}h3{font-size:15px;font-weight:600;margin:0}
-p{margin:0}.dim{color:var(--dim)}[hidden]{display:none!important}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
-.tabs{display:flex;gap:4px}
-.tabs button{background:none;color:var(--dim);font-weight:400;padding:0 14px;border-radius:0;border-bottom:3px solid transparent;border-top:3px solid transparent}
-.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--act)}
-.tabs button:focus-visible{outline-offset:-4px}
-/* state colours */
-.OK,.HEALTHY{--c:var(--ok);--cb:var(--okbg)}.WARN,.WARNING{--c:var(--warn);--cb:var(--warnbg)}.CRITICAL{--c:var(--bad);--cb:var(--badbg)}.UNKNOWN{--c:var(--unk);--cb:var(--track)}
-/* answer first: is this computer all right? */
-.top{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between;margin-bottom:14px}
-#answer{padding:0;overflow:hidden}
-#answer .hd{display:flex;gap:16px;align-items:center;padding:16px 20px}
-#answer .hd svg{flex:none;width:44px;height:44px;padding:10px;border-radius:50%;background:var(--cb);color:var(--c)}
-#answer h2{margin:0;font-size:21px;line-height:1.3}
-#answer ul{list-style:none;margin:0;padding:0 20px 8px}
-#answer li{display:grid;grid-template-columns:110px minmax(150px,230px) 1fr;gap:0 16px;padding:9px 0;border-top:1px solid var(--line)}
-#answer li b{font-weight:600}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px;margin-top:14px}
-.tile{display:flex;gap:16px;align-items:center;padding:14px 18px}.tile>div{min-width:0}
-.tile .dim{font-size:13px}
-.ring{flex:none;position:relative;width:64px;height:64px}.ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:9;stroke:var(--track)}.ring .on{stroke:var(--c);stroke-linecap:round}.ring line{stroke:var(--card);stroke-width:3}
-.ring span{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:600;font-size:15px}
-.ring.big{width:132px;height:132px}.ring.big circle{stroke-width:8}.ring.big span{font-size:32px;line-height:1.1}.ring.big small{display:block;font-size:12px;font-weight:400;color:var(--dim)}
-.note{margin-bottom:14px;background:var(--badbg);color:var(--bad);border-radius:10px;padding:12px 16px}
-.disks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(480px,100%),1fr));gap:14px}
-.disk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 22px;align-items:center}
-.disk .wide{grid-column:1/-1}
-.why{margin:8px 0 0;padding-left:18px}.why li{overflow-wrap:anywhere}
-dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px 16px;margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line)}
-dt{color:var(--dim);font-size:13px}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-.hot dd{color:var(--c)}
-table{border-collapse:collapse;width:100%}#checks{padding:4px 0;overflow:hidden}
-th,td{text-align:left;font-weight:400;padding:9px 10px;vertical-align:top;overflow-wrap:anywhere}
-tr>:first-child{padding-left:20px}tr>:last-child{padding-right:20px}
-tbody tr{border-top:1px solid var(--line)}tbody th[colspan]{font-weight:600;padding-top:18px;padding-bottom:7px}tbody:first-child tr:first-child{border-top:0}tbody:first-child th[colspan]{padding-top:10px}
-td:nth-child(2){width:36%}td:nth-child(3){width:28%;color:var(--dim)}td:nth-child(4){width:110px}
-.st{color:var(--c);font-weight:600;white-space:nowrap}
-.st:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:7px}
-.UNKNOWN.st:before{background:none;border:2px solid var(--c)}.CRITICAL.st:before{border-radius:1px}
-.WARN.st:before{border-radius:1px;transform:rotate(45deg)}
-.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 20px}.facts span:nth-child(even){overflow-wrap:anywhere}
-/* settings */
-.lim{padding:0;margin-bottom:14px;overflow:hidden}.lim .head{padding:14px 20px}.lim .head h3{font-size:17px}
-.lim .head p{font-weight:400;font-size:14px}
-.ln{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px 44px;gap:8px 20px;align-items:center;padding:10px 20px;border-top:1px solid var(--line)}
-.ln.two{grid-template-columns:minmax(0,1fr) 300px 300px 44px}
-.ln .sw{justify-self:end}
-.ln .who{overflow-wrap:anywhere}.ln .who div{font-size:13px}
-.lv{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.lv .unit{gap:5px}.lv .unit input:not([type=checkbox]){width:76px;padding:6px 8px}
-.lv .w{width:44px;color:var(--dim)}
-.lv input::placeholder{color:var(--dim);opacity:.8}
-.off .ln,.ln.none{opacity:.55}
-#adv{margin-top:26px;border-top:1px solid var(--line);padding-top:6px}#adv summary{cursor:pointer;font-weight:600;font-size:17px;padding:12px 0}#adv summary span{font-weight:400;font-size:14px;margin-left:8px}
-#adv .set{margin-top:14px}
-.set{display:grid;grid-template-columns:190px minmax(0,1fr);gap:28px;align-items:start}
-.set nav{position:sticky;top:76px;display:grid;gap:2px}
-.set nav a{color:var(--ink);text-decoration:none;padding:7px 12px;border-radius:7px}.set nav a:hover{background:var(--track)}
-.set section h2{margin:0 0 10px}.set section{margin-bottom:32px;scroll-margin-top:76px}
-.block{padding:12px 18px;margin-bottom:10px}
-.block .head{display:flex;gap:14px;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer}
-.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px 20px;align-items:end}
-.head+.fields{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.off .fields{opacity:.55}
-.fields label{display:block}.fields .long{grid-column:1/-1}.fields .chk{display:flex;gap:14px;align-items:center;justify-content:space-between;align-self:center}
-.lab{display:block;margin-bottom:4px}.unit{display:flex;align-items:center;gap:8px}.unit span{color:var(--dim)}
-input,button{font:inherit;color:inherit}
-input:not([type=checkbox]){width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
-.unit input:not([type=checkbox]){width:110px}
-.dirty input:not([type=checkbox]){border-color:var(--act);box-shadow:inset 3px 0 0 var(--act)}
-.dirty>.name:after,.dirty>.lab:after{content:" (changed)";color:var(--act);font-weight:400}
-input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;border-radius:11px;background:var(--dim);position:relative;cursor:pointer;transition:background .15s}
-input[type=checkbox]:before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--card);transition:left .15s}
-input[type=checkbox]:checked{background:var(--act)}input[type=checkbox]:checked:before{left:21px}
-input:disabled{cursor:default;opacity:.7}
-button{background:var(--act);color:var(--acton);border:0;border-radius:7px;padding:8px 18px;font-weight:600;cursor:pointer}
-button.plain{background:none;color:var(--act);padding:8px 10px}
-:focus-visible{outline:2px solid var(--act);outline-offset:2px}
-#save{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(0,0,0,.12)}
-#save div{max-width:1200px;margin:auto;padding:12px 24px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-#save #pw{width:210px}#msg{flex:1 1 220px;color:var(--c)}
-code{font:14px Consolas,monospace;background:var(--track);padding:1px 6px;border-radius:4px}
-@media(max-width:760px){header div{padding:0 14px;flex-wrap:wrap;gap:0 16px}header b{min-height:44px}header .tabs{align-self:auto}header .tabs button{min-height:44px}
-main{padding:18px 14px 170px}.set{grid-template-columns:1fr;gap:16px}.set nav{position:static;display:flex;flex-wrap:wrap}.set nav a{background:var(--track);padding:5px 12px}.set section{scroll-margin-top:100px}
-.ln,.ln.two{grid-template-columns:minmax(0,1fr) 44px;padding:12px 16px}.ln .who{grid-area:1/1}.ln .sw{grid-area:1/2}.ln .lv{grid-column:1/-1}
-#answer li{grid-template-columns:auto 1fr}#answer li span:last-child{grid-column:1/-1}.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:12px;flex-direction:column;align-items:flex-start;gap:8px}
-.disk{gap:0 16px}.ring.big{width:104px;height:104px}.ring.big span{font-size:26px}
-#checks tr:not(.g){display:grid;grid-template-columns:1fr auto;padding:9px 16px}#checks td{padding:0;width:auto}#checks td:nth-child(4){grid-area:1/2}#checks td:nth-child(2),#checks td:nth-child(3){grid-column:1/-1;font-size:14px}#checks .g th{display:block;padding-left:16px}#save #pw{width:100%}}
+/* The look follows the Shopify admin: a black side menu, a light rounded page, soft white cards and pill buttons. Red is only for danger. */
+:root{color-scheme:light;--bg:#f1f1f1;--card:#fff;--ink:#101010;--dim:#606060;--line:#f2f2f2;--field:#c4c4c4;--track:#e9e9e9;--head:#f7f7f7;--chip:#e3e3e3;--ok:#0c5132;--okbg:#cdfee1;--warn:#5e4200;--warnbg:#ffd6a4;--bad:#8e0b21;--badbg:#fed1d7;--side:#0a0a0a;--sideink:#ddd;--pad:1.25rem;--r:16px;--h:2.45rem;--ring:0 0 0 1px #00000014,0 1px 2px #0000001a,0 4px 16px #0000000a;--float:0 0 1.25px #0006,0 0 24px #0000001a,0 4px 12px #0000000f}
+html{font-size:81.25%;-webkit-text-size-adjust:100%}*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.54 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.01em}
+h1{font-size:1.25rem;font-weight:600;line-height:1.4;margin:0;overflow-wrap:anywhere}h2{font-size:1rem;font-weight:600;margin:1.75rem 0 .6rem}h3{font-size:1rem;font-weight:600;margin:0}p{margin:0}b{font-weight:600}.dim{color:var(--dim)}
+:focus-visible{outline:2px solid #005bd3;outline-offset:1px}
+button,input,a{transition:background-color .4s cubic-bezier(.2,.8,0,1),box-shadow .4s cubic-bezier(.2,.8,0,1),transform .4s cubic-bezier(.2,.8,0,1)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* menu */
+.brand{display:flex;gap:9px;align-items:center;line-height:1.3}.brand svg{flex:none}
+.tabs button{border:0;background:none;box-shadow:none}
+@media(min-width:960px){body{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh;background:var(--side)}
+body:after{content:"";position:fixed;inset:4px 4px 4px 220px;border-radius:16px;box-shadow:0 0 0 8px var(--side);pointer-events:none;z-index:4}
+header{position:sticky;top:0;height:100vh;padding:12px;color:var(--sideink)}.brand{color:#fff;margin:4px 6px 16px}
+.tabs{display:block}.tabs button{display:flex;gap:8px;width:100%;justify-content:flex-start;min-height:30px;padding:1px 8px;margin-bottom:2px;border-radius:10px;color:var(--sideink);font-size:13px;font-weight:450}
+.tabs button:hover{background:#ffffff14;color:#fcfcfc}.tabs button[aria-selected=true]{background:#ffffff1c;color:#fcfcfc;font-weight:500;box-shadow:inset 0 1px 1px #ffffff0f,inset 0 0 12px 1px #ffffff0f,0 1px 2px #0006}
+main{margin:4px 4px 4px 0;background:var(--bg);border-radius:16px;padding:1.5rem max(1.5rem,calc((100% - 78rem)/2)) 7rem}}
+@media(max-width:959px){html{font-size:93.75%}:root{--r:22px;--pad:16px;--h:44px}header{padding:12px var(--pad);border-bottom:1px solid #c9c9c9}.brand{gap:10px}main{padding:16px 16px 180px}
+.tabs{position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));z-index:3;display:flex;max-width:460px;margin:auto;padding:4px;border-radius:9999px;background:var(--card);box-shadow:var(--float)}.tabs button{flex:1;min-height:44px;border-radius:9999px;color:#6b6b6b}.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{background:var(--chip);color:var(--ink)}}
+/* page */
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--ring);padding:var(--pad)}
+.OK,.HEALTHY{--c:var(--ok);--cb:var(--okbg);--d:#29845a}.WARN,.WARNING{--c:var(--warn);--cb:var(--warnbg);--d:#b26a00}.CRITICAL{--c:var(--bad);--cb:var(--badbg);--d:#e51c00}.UNKNOWN{--c:#4a4a4a;--cb:var(--chip);--d:#8a8a8a}
+.st{display:inline-block;padding:0 .55rem;border-radius:8px;font-size:.92rem;line-height:1.55;background:var(--cb);color:var(--c);white-space:nowrap;justify-self:start}
+.top{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;align-items:baseline;justify-content:space-between;margin-bottom:1rem}
+#answer{padding:0;overflow:hidden}#answer .hd{display:flex;gap:1rem;align-items:center;padding:var(--pad)}
+#answer .hd svg{flex:none;width:40px;height:40px;padding:10px;border-radius:50%;background:var(--cb);color:var(--c)}#answer h2{margin:0;font-size:1.25rem}
+#answer ul{list-style:none;margin:0;padding:0 var(--pad) .5rem}#answer li{display:grid;grid-template-columns:7rem minmax(11rem,18rem) 1fr;gap:0 1rem;padding:.55rem 0;border-top:1px solid var(--line)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:1.25rem;margin-top:1.25rem}.tile{display:flex;gap:1rem;align-items:center}.tile>div{min-width:0}.tile .dim{font-size:.92rem}
+.ring{flex:none;position:relative;width:60px;height:60px}.ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:9;stroke:var(--track)}.ring .on{stroke:var(--d);stroke-linecap:round}.ring line{stroke:var(--card);stroke-width:3}
+.ring span{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:600;font-size:14px}.ring.big{width:120px;height:120px}.ring.big circle{stroke-width:8}.ring.big span{font-size:28px;line-height:1.1;font-weight:550}.ring.big small{display:block;font-size:12px;font-weight:400;color:var(--dim)}
+.note{margin-bottom:1rem;background:#fee9e8;color:var(--bad);border-radius:12px;padding:.7rem 1rem}
+.disks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(34rem,100%),1fr));gap:1.25rem}.disk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 1.4rem;align-items:center}.disk .wide{grid-column:1/-1}
+.why{margin:.5rem 0 0;padding-left:18px}.why li{overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.9rem 1rem;margin:1rem 0 0;padding-top:1rem;border-top:1px solid var(--line)}dt{color:var(--dim);font-size:.92rem}dd{margin:0;font-weight:550;overflow-wrap:anywhere}.hot dd{color:var(--c)}
+table{border-collapse:separate;border-spacing:0;width:100%}#checks{padding:.6rem}th,td{text-align:left;font-weight:400;padding:.55rem .75rem;vertical-align:top;overflow-wrap:anywhere;border-top:1px solid var(--line)}
+tbody th[colspan]{font-weight:600;padding-top:1rem}tbody:first-child tr:first-child>*{border-top:0}tbody tr:hover>td{background:var(--head)}td:nth-child(2){width:36%}td:nth-child(3){width:28%;color:var(--dim)}td:nth-child(4){width:8rem}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:.45rem 1.5rem}.facts span:nth-child(even){overflow-wrap:anywhere}
+/* settings */
+.lim{padding:0;margin-bottom:1.25rem;overflow:hidden}.lim .head{padding:1rem var(--pad)}.lim .head p{font-weight:400;font-size:.92rem}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 14rem 14rem 2.6rem;gap:.5rem 1.25rem;align-items:center;padding:.65rem var(--pad);border-top:1px solid var(--line)}.ln.two{grid-template-columns:minmax(0,1fr) 22rem 22rem 2.6rem}
+.who{overflow-wrap:anywhere}.who .dim{font-size:.92rem}.lv{display:flex;gap:.5rem;align-items:center}.lv .w{width:3rem;color:var(--dim);flex:none}.lv .unit{flex:1;min-width:0}.ln.none .lv{opacity:.45}.sw{justify-self:end}
+label{display:block}.lab{display:block;margin-bottom:.3rem;font-weight:450}.head{display:flex;justify-content:space-between;gap:1rem;align-items:center;font-weight:600;cursor:pointer}
+.block{margin-bottom:1rem}.block .fields{margin-top:1rem}.block>.fields:first-child{margin-top:0}.off .fields,.lim.off .ln{opacity:.5}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));gap:1rem 1.25rem;align-items:end}.long{grid-column:1/-1}.chk{display:flex;gap:.75rem;align-items:center;justify-content:space-between;min-height:var(--h)}
+input,button{font:inherit;color:inherit;letter-spacing:inherit}input:not([type=checkbox]){width:100%;max-width:48rem;min-height:var(--h);padding:.35rem .75rem;background:#fff;border:1px solid var(--field);border-radius:10px}input:not([type=checkbox]):hover{border-color:#8a8a8a}input:not([type=checkbox]):focus-visible{border-color:#1a1a1a}
+input[type=checkbox]{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:#8a8a8a;cursor:pointer}input[type=checkbox]:before{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}input[type=checkbox]:checked{background:var(--ink)}input[type=checkbox]:checked:before{transform:translateX(14px)}input:disabled{opacity:.55;cursor:not-allowed}
+.unit{display:flex;position:relative}.unit input{padding-right:4.6rem}.lv .unit input{padding-right:2.6rem}.unit span{position:absolute;right:.8rem;top:0;bottom:0;display:grid;place-items:center;color:var(--dim);pointer-events:none}input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
+.dirty input:not([type=checkbox]){border-color:#1a1a1a;box-shadow:inset 0 0 0 1px #1a1a1a}.dirty input[type=checkbox]{outline:2px solid #005bd3;outline-offset:2px}
+button{font-size:.92rem;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:2.15rem;padding:.25rem .95rem;border:0;border-radius:9999px;cursor:pointer;white-space:nowrap;color:#fff}main button{background:#101010 radial-gradient(50% 50% at 50% 0,#fff3,#fff0);box-shadow:0 1px 2px -.5px #00000021,0 4px 6px -2px #00000021,inset 0 0 4px 2px #ffffff1a,inset 0 0 12px -6px #ffffffbf}main button:hover{color:#ddd}button:active{transform:scale(.97)}button:disabled{opacity:.5;cursor:default}
+main button.plain{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px #0000000f,0 1px 1px #0000001a,0 2px 4px -1px #0000001a,inset 0 -1px 0 #0000000a}main button.plain:hover{background:var(--head)}
+#adv{margin-top:1.75rem}summary{cursor:pointer;font-weight:600;padding:.6rem 0}summary .dim{font-weight:400}
+.set{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:0 2rem;align-items:start;margin-top:.5rem}#nav{position:sticky;top:1.5rem;display:grid;gap:2px}#nav a{color:var(--ink);text-decoration:none;padding:.3rem .65rem;border-radius:10px}#nav a:hover{background:var(--chip)}section{scroll-margin-top:1rem}section:first-child h2{margin-top:.3rem}
+#save{position:fixed;left:0;right:0;bottom:20px;z-index:5;pointer-events:none;padding:0 12px}#save div{pointer-events:auto;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;width:fit-content;max-width:100%;margin:auto;padding:.6rem .7rem .6rem 1.2rem;border-radius:20px;background:var(--card);box-shadow:var(--float)}#msg{margin-right:.8rem;color:var(--c,var(--ink))}#save input{width:16rem}
+#login{max-width:30rem}code{background:var(--chip);border-radius:6px;padding:.05rem .35rem;font-size:.95em}
+@media(min-width:960px){#save{left:220px}}
+@media(max-width:959px){#save{bottom:84px}#save input{flex:1 1 100%;width:auto;order:-1}.set{display:block}#nav{display:none}.ln,.ln.two{grid-template-columns:minmax(0,1fr) auto}.ln .who{grid-column:1}.ln .sw{grid-column:2;grid-row:1}.ln .lv{grid-column:1/-1}input[type=checkbox]{width:44px;height:26px;border-radius:13px}input[type=checkbox]:before{width:20px;height:20px}input[type=checkbox]:checked:before{transform:translateX(18px)}}
+@media(max-width:640px){.disk{grid-template-columns:1fr;gap:1rem}.disk .ring{margin:auto}#answer li{grid-template-columns:auto 1fr}#answer li>:last-child{grid-column:1/-1}.facts{grid-template-columns:1fr;gap:0}.facts span:nth-child(even){margin-bottom:.7rem}
+#checks tr{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);padding:.3rem 0}#checks td,#checks th{border:0;width:auto;padding:.15rem .75rem}#checks td:nth-child(1){order:1;font-weight:500}#checks td:nth-child(4){order:2;text-align:right}#checks td:nth-child(2){order:3;grid-column:1/-1}#checks td:nth-child(3){order:4;grid-column:1/-1}}
 </style></head><body>
-<header><div><b><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="M5.5 12h3l2-4.5 3 9 2-4.5h3"/></svg>SkylineBiz Health Agent</b>
-<span class="tabs" role="tablist" id="tabs" hidden><button type="button" role="tab" id="t0" aria-controls="overview">Overview</button><button type="button" role="tab" id="t1" aria-controls="settings">Settings</button></span></div></header>
+<header><b class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="24" height="24" rx="7" fill="#101010" stroke="none"/><rect x=".5" y=".5" width="23" height="23" rx="6.5" stroke-opacity=".25" stroke-width="1"/><path d="M4.5 12.5h3.3l2.2-5 3.6 9.5 2.1-4.5h3.8"/></svg>SkylineBiz Health Agent</b>
+<div class="tabs" role="tablist" id="tabs" hidden><button type="button" role="tab" id="t0" aria-controls="overview">Overview</button><button type="button" role="tab" id="t1" aria-controls="settings">Settings</button></div></header>
 <main>
-<p id="old">This browser is too old for this page. Please use Edge, Chrome or Firefox. Or open a command prompt and type: sbha status, sbha configure.</p>
+<p id="old">This browser is too old for this page. Please use Edge, Chrome or Firefox. Or open a command prompt and type: sbha status, sbha setup.</p>
 <script>if(window.fetch&&window.CSS&&CSS.supports("color","var(--x)"))document.getElementById("old").hidden=true;</script>
 <div class="top"><h1 id="name">SkylineBiz Health Agent</h1><div class="dim" id="sub">Loading...</div></div>
 <div class="note" id="err" role="alert" hidden></div>
@@ -117,12 +75,14 @@ main{padding:18px 14px 170px}.set{grid-template-columns:1fr;gap:16px}.set nav{po
 <div class="tiles" id="tiles"></div>
 <h2>Hard disk health</h2><div class="disks" id="disks"></div>
 <h2>All checks</h2><div class="card" id="checks"></div>
-<h2>Alerts through Uptime Kuma</h2><div class="card facts" id="kuma"></div>
+<h2>Central server</h2><div class="card facts" id="central"></div>
+<h2>Uptime Kuma</h2><div class="card facts" id="kuma"></div>
+<h2>About</h2><div class="card facts" id="about"></div>
 </div>
 <div id="settings" role="tabpanel" aria-labelledby="t1" hidden>
 <div class="card" id="locked" hidden style="margin-bottom:20px"><h3>Settings are locked</h3><p>No password is set yet, so nothing can be changed here. An administrator opens a command prompt with "Run as administrator", types <code>sbha set-password</code> and reloads this page.</p></div>
 <form id="form"><div id="main"></div>
-<details id="adv"><summary>Advanced settings<span class="dim"> Uptime Kuma, memory, services, backup and everything else</span></summary><div class="set"><nav id="nav" aria-label="Advanced sections"></nav><div id="fields"></div></div></details>
+<details id="adv"><summary>Advanced settings<span class="dim"> Central server, Uptime Kuma, memory, services, backup and everything else</span></summary><div class="set"><nav id="nav" aria-label="Advanced sections"></nav><div id="fields"></div></div></details>
 <div id="save" hidden><div><span id="msg" role="status"></span><input type="password" id="pw" autocomplete="off" placeholder="Web page password" aria-label="Web page password"><button id="go">Save changes</button><button type="button" class="plain" id="undo">Discard</button></div></div></form>
 </div></main>
 <script>
@@ -178,13 +138,19 @@ function answer(s){var a=$("answer"),bad=s.checks.filter(function(c){return c.st
  a.textContent="";a.className="card "+(q?"CRITICAL":w.length?"WARN":s.verdict);var x=el("div");x.appendChild(el("h2",t));a.appendChild(add(el("div",null,"hd"),icon(s.verdict=="HEALTHY"?"ok":""),x));
  if(q+w.length){var u=el("ul");bad.concat(w).forEach(function(c){u.appendChild(add(el("li"),el("span",WORD[c.status],"st "+c.status),el("b",c.label),el("span",nice(c.value))))});a.appendChild(u)}
  if(s.confirmed_failures.length)x.appendChild(el("p","Confirmed and reported: "+nice(s.confirmed_failures.join("; "))));
- x.appendChild(el("p",!k.configured?"Nobody is alerted yet: enter the Uptime Kuma push URL in Settings, Advanced.":!p?"No heartbeat has been sent to Uptime Kuma yet.":p.ok?"Uptime Kuma was last told "+ago(p.at)+".":"Uptime Kuma could not be reached "+ago(p.at)+": "+p.error,"dim"))}
-function kuma(s){var k=s.kuma,p=k.last_push,q=$("kuma"),r=[];q.textContent="";
+ var v=s.server||{},f=v.last;if(v.configured)x.appendChild(el("p",v.state=="waiting"?v.organization+" must accept this computer on the central server. Code: "+v.pair:v.state=="removed"?"This computer was removed on the central server.":f&&!f.ok?"The central server could not be reached "+ago(f.at)+": "+f.error:v.state!="connected"?"Connecting to the central server...":f?"The central server was last told "+ago(f.at)+".":"","dim"));
+ if(k.configured||!v.configured)x.appendChild(el("p",!k.configured?"Nobody is alerted yet: enter your organization or an Uptime Kuma push URL in Settings, Advanced.":!p?"No heartbeat has been sent to Uptime Kuma yet.":p.ok?"Uptime Kuma was last told "+ago(p.at)+".":"Uptime Kuma could not be reached "+ago(p.at)+": "+p.error,"dim"))}
+function list(q,r){q.textContent="";r.forEach(function(x){add(q,el("span",x[0],"dim"),el("span",x[1]))})}
+function central(s){var v=s.server||{},r=[],l=v.last;
+ if(!v.configured)r.push(["Organization","None. This computer works on its own. To connect it, enter your organization in Settings, Advanced."]);
+ else{r.push(["Server",v.url],["Organization",v.organization],["State",{waiting:"Waiting until an administrator accepts it there",connected:"Connected",removed:"Removed on the server. To join again, an administrator types: sbha setup",joining:"Not joined yet"}[v.state]]);if(v.pair)r.push(["Code to compare there",v.pair]);
+  if(l)r.push(["Last report",l.ok?"Delivered "+ago(l.at):"Failed: "+l.error]);if(v.queued)r.push(["Kept until it can be sent",v.queued+(v.queued==1?" reading":" readings")]);r.push(["Limits changed there",v.changes_allowed?"Are used here":"Are refused here"])}
+ list($("central"),r)}
+function kuma(s){var k=s.kuma,p=k.last_push,r=[];
  if(k.configured){r.push(["Push URL",k.url],["Last heartbeat",!p?"None yet":p.ok?(p.up?"Delivered, status up":"Delivered, status DOWN"):"Failed: "+p.error]);if(p&&p.ok)r.push(["Message",p.message]);else if(k.last_success)r.push(["Last delivered",k.last_success]);
   r.push(["Sent every",n(k.ping_interval_seconds/60)+" minutes"],["Settings in Kuma","Heartbeat Interval "+k.heartbeat_interval_setting+", Retries 0"],["Switched-off computer","Alert after "+k.silence_grace_hours+" hours of silence"])}
- else r.push(["Push URL","Not set. Nobody is alerted until you enter it in Settings, Advanced."]);
- r.push(["Disk tool",s.smartctl?"smartctl "+s.smartctl.version+", "+s.smartctl.path:"smartctl not found"]);
- r.forEach(function(x){add(q,el("span",x[0],"dim"),el("span",x[1]))})}
+ else r.push(["Push URL","Not used. It can be entered in Settings, Advanced."]);
+ list($("kuma"),r);list($("about"),[["Operating system",s.os||"unknown"],["Disk tool",s.smartctl?"smartctl "+s.smartctl.version+", "+s.smartctl.path:"smartctl not found"]])}
 function age(){var s=snap;if(!s)return;$("sub").textContent="Checked "+ago(s.at)+". SBHA "+s.version;$("sub").title=s.time;
  if(Date.now()/1000-s.at>3*s.kuma.ping_interval_seconds+60){$("err").hidden=false;$("err").textContent="The last check is old ("+s.time+"). The background service may be stuck."}}
 function show(s){$("err").hidden=true;$("login").hidden=true;if($("tabs").hidden){$("tabs").hidden=false;tab()}
@@ -197,7 +163,7 @@ function show(s){$("err").hidden=true;$("login").hidden=true;if($("tabs").hidden
  if(!s.disks.length)b.appendChild(el("div","No disk health data. The list below says why.","card dim"));
  var g=$("checks"),o=[];g.textContent="";s.checks.forEach(function(c){if(o.indexOf(c.group)<0)o.push(c.group)});
  var tb=el("table");o.forEach(function(x){var c=el("tbody"),h=el("th",x);h.colSpan=4;h.scope="colgroup";c.appendChild(add(el("tr",null,"g"),h));s.checks.forEach(function(k){if(k.group==x)c.appendChild(row(k))});tb.appendChild(c)});g.appendChild(tb);tiles(s);
- kuma(s)}
+ central(s);kuma(s)}
 /* settings */
 function val(x){return x.type=="checkbox"?(x.checked?"yes":"no"):x.value}
 function boxes(){return [].filter.call($("form").elements,function(x){return x.name})}

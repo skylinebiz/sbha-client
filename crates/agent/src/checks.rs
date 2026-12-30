@@ -65,6 +65,16 @@ pub struct Context {
     pub kuma_url: String,
 }
 
+/// A drive as shown to people and sent to the central server.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VolumeInfo {
+    pub name: String,
+    pub total_gb: f64,
+    pub free_gb: f64,
+    pub free_percent: f64,
+    pub read_only: bool,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Results {
     pub checks: Vec<Check>,
@@ -72,6 +82,8 @@ pub struct Results {
     pub smartctl: Option<Smartctl>,
     #[serde(default)]
     pub cpus: Vec<platform::Cpu>,
+    #[serde(default)]
+    pub volumes: Vec<VolumeInfo>,
     pub free_gb: Option<f64>,
     pub cpu: Option<f64>,
     pub memory: Option<f64>,
@@ -112,6 +124,7 @@ pub fn run_all(cfg: &Config, ctx: &Context) -> Results {
     if cfg.disk_free.enabled || cfg.volume_writable.enabled {
         r.checks.extend(space(cfg, &volumes));
     }
+    r.volumes = volumes.iter().filter(|v| !excluded(cfg, v)).map(|v| VolumeInfo { name: v.name.clone(), total_gb: v.total_gb(), free_gb: v.free_gb(), free_percent: v.free_percent(), read_only: v.read_only }).collect();
     r.free_gb = volumes.iter().filter(|v| !excluded(cfg, v)).map(|v| v.free_gb()).min_by(f64::total_cmp);
     r.checks.extend(system);
     r.checks.extend(av);
@@ -260,7 +273,7 @@ fn system(cfg: &Config, ctx: &Context) -> Vec<Check> {
     }
     if cfg.swap.enabled {
         match platform::swap_percent() {
-            Some(v) if v < 0.0 => rows.push(check("swap", G_SYSTEM, "Pagefile", Status::Ok, "no pagefile configured", "")),
+            Some(v) if v < 0.0 => rows.push(check("swap", G_SYSTEM, "Pagefile", Status::Ok, if cfg!(target_os = "macos") { "managed by macOS" } else { "no pagefile configured" }, "")),
             v => percent("swap", "Pagefile", v, String::new(), cfg.swap.warn_percent, cfg.swap.critical_percent),
         }
     }

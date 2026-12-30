@@ -1,5 +1,14 @@
 # Release notes
 
+## 0.2.0 (in development)
+
+- **Central server.** SBHA can report to [sbha-server](https://github.com/skylinebiz/sbha-server), alone or beside Uptime Kuma. Readings are kept while there is no connection.
+- Limits can be changed on the central server, unless this is switched off on the computer.
+- **Short setup:** port, central server, organization. Everything else is on the web page or the server. New command `sbha setup`.
+- The web page password is no longer asked for during installation. Until `sbha set-password` sets one, the page only shows results.
+- The web page has a new look.
+- macOS, not yet tested on a real Mac.
+
 ## 0.1.3
 
 - New web page. It starts with the answer: healthy, or what is wrong. Disks show a health bar with your limits, and checks are grouped.

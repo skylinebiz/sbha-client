@@ -8,6 +8,8 @@ use crate::util::log_to;
 use std::sync::atomic::Ordering;
 
 pub const NAME: &str = "SBHA";
+/// How the service manager of this system knows it.
+const ID: &str = if cfg!(windows) { NAME } else if cfg!(target_os = "macos") { "in.skylinebiz.sbha" } else { "sbha" };
 pub const DISPLAY: &str = "SkylineBiz Health Agent";
 
 fn monitor(paths: &Paths, echo: bool) {
@@ -61,7 +63,7 @@ fn stop_on_signal() {
 }
 
 pub fn describe() -> String {
-    match platform::service_running(if cfg!(windows) { NAME } else { "sbha" }) {
+    match platform::service_running(ID) {
         Ok(true) => "running".into(),
         Ok(false) => "NOT RUNNING".into(),
         Err(_) => "unknown".into(),
@@ -247,7 +249,7 @@ mod win {
             }
             Err(_) => mgr.create_service(&info, access).map_err(text)?,
         };
-        s.set_description("Watches hard disk health and the whole computer, and reports to Uptime Kuma.").map_err(text)?;
+        s.set_description("Watches hard disk health and the whole computer, and reports to the central server or Uptime Kuma.").map_err(text)?;
         let again = ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(60) };
         s.update_failure_actions(ServiceFailureActions {
             reset_period: ServiceFailureResetPeriod::After(Duration::from_secs(86400)),
@@ -281,16 +283,76 @@ mod win {
     }
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
+pub use mac::{install, uninstall};
+
+#[cfg(any(target_os = "macos", test))]
+fn plist(exe: &str, config: &str) -> String {
+    let x = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let args: String = [exe, "run", "--service", "--config", config].iter().map(|a| format!("    <string>{}</string>\n", x(a))).collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>Label</key>\n  <string>in.skylinebiz.sbha</string>\n  <key>ProgramArguments</key>\n  <array>\n{args}  </array>\n  <key>RunAtLoad</key>\n  <true/>\n  <key>KeepAlive</key>\n  <true/>\n  <key>ThrottleInterval</key>\n  <integer>60</integer>\n</dict>\n</plist>\n"
+    )
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::*;
+    use std::process::Command;
+    const FILE: &str = "/Library/LaunchDaemons/in.skylinebiz.sbha.plist";
+
+    fn launchctl(args: &[&str]) -> Result<(), String> {
+        let out = Command::new("/bin/launchctl").args(args).output().map_err(|e| format!("launchctl: {e}"))?;
+        out.status.success().then_some(()).ok_or(format!("launchctl {} failed: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim()))
+    }
+
+    pub fn install(args: &Args, paths: &Paths) -> Result<(), String> {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let config = std::fs::canonicalize(&paths.config).unwrap_or(paths.config.clone());
+        let text = plist(&exe.display().to_string(), &config.display().to_string());
+        if args.dry_run {
+            steps("Install service", &[format!("Write {FILE}:\n\n{text}"), format!("launchctl bootstrap system {FILE}")]);
+            return Ok(());
+        }
+        need_admin()?;
+        prepare(paths)?;
+        let _ = launchctl(&["bootout", &format!("system/{ID}")]);
+        std::fs::write(FILE, text).map_err(|e| format!("cannot write {FILE}: {e}"))?;
+        // The old copy may still be on its way out.
+        for wait in 0..20 {
+            match launchctl(&["bootstrap", "system", FILE]) {
+                Ok(()) => break,
+                Err(e) if wait == 19 => return Err(e),
+                Err(_) => std::thread::sleep(std::time::Duration::from_secs(1)),
+            }
+        }
+        println!("Service \"{DISPLAY}\" is installed and started.");
+        Ok(())
+    }
+
+    pub fn uninstall(args: &Args) -> Result<(), String> {
+        if args.dry_run {
+            steps("Remove service", &[format!("launchctl bootout system/{ID}"), format!("Delete {FILE}")]);
+            return Ok(());
+        }
+        need_admin()?;
+        let _ = launchctl(&["bootout", &format!("system/{ID}")]);
+        let _ = std::fs::remove_file(FILE);
+        println!("Service \"{DISPLAY}\" is removed.");
+        Ok(())
+    }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 const UNIT: &str = "/etc/systemd/system/sbha.service";
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn systemctl(args: &[&str]) -> Result<(), String> {
     let ok = std::process::Command::new("systemctl").args(args).status().map_err(|e| format!("systemctl: {e}"))?.success();
     ok.then_some(()).ok_or(format!("systemctl {} failed", args.join(" ")))
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn install(args: &Args, paths: &Paths) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let config = std::fs::canonicalize(&paths.config).unwrap_or(paths.config.clone());
@@ -313,7 +375,7 @@ pub fn install(args: &Args, paths: &Paths) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn uninstall(args: &Args) -> Result<(), String> {
     if args.dry_run {
         steps("Remove service", &["systemctl disable --now sbha".into(), format!("Delete {UNIT}"), "systemctl daemon-reload".into()]);
@@ -330,6 +392,12 @@ pub fn uninstall(args: &Args) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mac_service_file_escapes_paths() {
+        let p = plist("/usr/local/sbha/sbha", "/Library/A & B/config.toml");
+        assert!(p.contains("<string>/Library/A &amp; B/config.toml</string>") && p.contains("<string>--service</string>"));
+    }
 
     #[test]
     fn a_planted_config_cannot_choose_the_program_the_service_runs() {

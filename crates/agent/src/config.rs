@@ -30,6 +30,19 @@ section!(Kuma {
     url: String = String::new(),
     silence_grace_hours: u64 = 72,
 });
+section!(Central {
+    url: String = crate::central::DEFAULT_URL.into(),
+    organization: String = String::new(),
+    allow_changes: bool = true,
+});
+
+impl Central {
+    /// Without an organization SBHA works alone.
+    pub fn on(&self) -> bool {
+        !self.url.is_empty() && !self.organization.is_empty()
+    }
+}
+
 section!(DiskHealth {
     enabled: bool = true,
     critical_percent: f64 = 25.0,
@@ -97,6 +110,7 @@ impl Backup {
 pub struct Config {
     pub agent: Agent,
     pub kuma: Kuma,
+    pub server: Central,
     pub disk_health: DiskHealth,
     pub disk_free: DiskFree,
     pub volume_writable: Toggle,
@@ -146,7 +160,7 @@ pub struct Field {
 }
 
 pub const GROUPS: [&str; 5] = [
-    "Uptime Kuma and silence grace",
+    "Name, central server and Uptime Kuma",
     "Hard disk health",
     "System",
     "Services and backup",
@@ -165,7 +179,10 @@ const DEG: Kind = Kind::Num(1.0, 150.0);
 const BIG: Kind = Kind::Num(0.0, 1.0e9);
 
 pub const FIELDS: &[Field] = &[
-    f("agent.name", "name", Kind::Text, 0, "Name of this computer (for example Jaipur Store 1)"),
+    f("agent.name", "name", Kind::Text, 0, "Name of this computer (empty = its network name)"),
+    f("server.url", "server-url", Kind::Text, 0, "Central server"),
+    f("server.organization", "organization", Kind::Text, 0, "Organization on the central server (empty = no central server)"),
+    f("server.allow_changes", "server-changes", Kind::Bool, 0, "Limits may be changed from the central server"),
     f("kuma.url", "kuma-url", Kind::Secret, 0, "Uptime Kuma push URL"),
     f("kuma.silence_grace_hours", "silence-grace-hours", Kind::Int(48, 72), 0, "Hours of silence before Kuma alerts (48-72)"),
     f("disk_health.enabled", "disk-health", Kind::Bool, 1, "Check hard disk health"),
@@ -303,6 +320,9 @@ impl Config {
         if !self.kuma.url.is_empty() {
             crate::kuma::normalise_url(&self.kuma.url)?;
         }
+        if !self.server.url.is_empty() && crate::central::normalise_url(&self.server.url)? != self.server.url {
+            return Err("server.url must look like https://sbha.example.com".into());
+        }
         for t in [&self.agent.active_start, &self.agent.active_end] {
             crate::util::parse_hhmm(t).ok_or(format!("active hours must look like 09:00 (found {t:?})"))?;
         }
@@ -383,6 +403,8 @@ pub fn set_text(v: &mut Value, field: &Field, text: &str) -> Result<(), String> 
             Value::Integer(n)
         }
         Kind::Secret if field.path == "kuma.url" && !text.is_empty() => Value::String(crate::kuma::normalise_url(text)?),
+        Kind::Text if field.path == "server.url" && !text.is_empty() => Value::String(crate::central::normalise_url(text)?),
+        Kind::Text if field.path == "server.organization" => Value::String(text.split_whitespace().collect::<Vec<_>>().join(" ")),
         Kind::Password if !text.is_empty() => Value::String(crate::password::create(text)?),
         Kind::Text | Kind::Secret | Kind::Password => Value::String(text.to_string()),
         Kind::List => Value::Array(
@@ -445,6 +467,9 @@ pub fn default_path() -> PathBuf {
     }
     #[cfg(not(windows))]
     {
+        if crate::platform::is_admin() && cfg!(target_os = "macos") {
+            return "/Library/Application Support/SBHA/config.toml".into();
+        }
         if crate::platform::is_admin() {
             return "/etc/sbha/config.toml".into();
         }

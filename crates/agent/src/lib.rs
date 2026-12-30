@@ -1,5 +1,6 @@
 //! SkylineBiz Health Agent (SBHA).
 
+pub mod central;
 pub mod checks;
 pub mod cli;
 pub mod config;

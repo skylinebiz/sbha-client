@@ -23,7 +23,7 @@ const REQUIRED: &[&str] = &[
 const HELP: &str = "SkylineBiz Health Agent (SBHA) installer
 
 Double-click to install or upgrade. Options:
-  --configure            Ask for the settings again during an upgrade
+  --configure            Ask the three questions again during an upgrade
   --install-dir <folder> Install somewhere else (default C:\\Program Files\\SBHA)
   --dry-run              Only show what would be done
   --list                 List the files inside this installer
@@ -229,12 +229,10 @@ mod win {
             println!("2. Write {} files to {} ({} smartctl):", files.len(), dir.display(), if x64 { "64-bit" } else { "32-bit" });
             files.iter().for_each(|(n, _)| println!("     {}", n.replace('/', "\\")));
             println!("3. Add {} to the system PATH", dir.display());
-            println!("4. {}", if upgrade && !o.configure { format!("Keep the existing settings in {}", config.display()) } else { format!("Ask for the settings and save them in {}", config.display()) });
-            println!("5. Ask for the web page port ({})", if upgrade { "only if another program uses the present one" } else { "9717 is suggested when it is free" });
-            println!("6. Ask for a web page password, unless there is one already");
-            println!("7. Install and start the service \"SkylineBiz Health Agent\" (starts with Windows)");
-            println!("8. Add SBHA to the installed apps of Windows, for uninstalling, and to the Start menu");
-            println!("9. Show \"sbha status\"");
+            println!("4. {}", if upgrade && !o.configure { format!("Keep the settings in {}; ask only for what is new (central server) or taken (port)", config.display()) } else { format!("Ask for the web page port, the central server and the organization, and save them in {}", config.display()) });
+            println!("5. Install and start the service \"SkylineBiz Health Agent\" (starts with Windows)");
+            println!("6. Add SBHA to the installed apps of Windows, for uninstalling, and to the Start menu");
+            println!("7. Show \"sbha status\"");
             return Ok(Outcome::Done);
         }
         if unsafe { IsUserAnAdmin() } == 0 {
@@ -252,13 +250,10 @@ mod win {
         }
         let exe = dir.join("sbha.exe");
         sbha(&exe, &["system-path", "add", &dir.display().to_string()], "Adding SBHA to the system PATH")?;
-        if upgrade && !o.configure {
+        if upgrade {
             println!("Existing settings are kept: {}", config.display());
-        } else {
-            sbha(&exe, &["configure"], "Configuration")?;
         }
-        sbha(&exe, if upgrade && !o.configure { &["web-port", "--if-missing"] } else { &["web-port"] }, "Choosing the web page port")?;
-        sbha(&exe, &["set-password", "--if-missing"], "Setting the web page password")?;
+        sbha(&exe, if upgrade && !o.configure { &["setup", "--if-missing"] } else { &["setup"] }, "Setup")?;
         let begin = SystemTime::now();
         sbha(&exe, &["install-service"], "Starting the background service")?;
         sbha(&exe, &["app-entry", "add"], "Adding SBHA to the installed apps")?;

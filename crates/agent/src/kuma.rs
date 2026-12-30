@@ -65,11 +65,19 @@ pub struct Reply {
     pub body: String,
 }
 
-fn agent(timeout: Duration) -> Result<ureq::Agent, String> {
+pub fn agent(timeout: Duration) -> Result<ureq::Agent, String> {
     let b = ureq::AgentBuilder::new().timeout(timeout).redirects(0).user_agent(concat!("SBHA/", env!("CARGO_PKG_VERSION")));
     #[cfg(windows)]
     let b = b.tls_connector(std::sync::Arc::new(native_tls::TlsConnector::new().map_err(|e| e.to_string())?));
     Ok(b.build())
+}
+
+/// How far this computer's clock is behind the server's.
+pub fn drift(resp: &ureq::Response, begin: std::time::SystemTime, end: std::time::SystemTime) -> Option<f64> {
+    let server = httpdate::parse_http_date(resp.header("date")?).ok()?;
+    let secs = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    // The header has whole seconds, so on average it is half a second old.
+    Some(secs(server) + 0.5 - (secs(begin) + secs(end)) / 2.0)
 }
 
 pub fn get(url: &str, timeout: Duration) -> Result<Reply, String> {
@@ -79,11 +87,7 @@ pub fn get(url: &str, timeout: Duration) -> Result<Reply, String> {
         Err(e) => return Err(mask(&e.to_string())),
     };
     let end = std::time::SystemTime::now();
-    let drift = resp.header("date").and_then(|d| httpdate::parse_http_date(d).ok()).map(|server| {
-        let secs = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
-        // The header has whole seconds, so on average it is half a second old.
-        secs(server) + 0.5 - (secs(begin) + secs(end)) / 2.0
-    });
+    let drift = drift(&resp, begin, end);
     let status = resp.status();
     let mut body = String::new();
     let _ = std::io::Read::read_to_string(&mut std::io::Read::take(resp.into_reader(), 4096), &mut body);

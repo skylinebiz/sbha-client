@@ -32,11 +32,10 @@ copy /y "%SRC%tools\%ARCH%\smartctl.exe" "%DST%\tools\" >nul || (set "WHY=smartc
 "%DST%\sbha.exe" system-path add "%DST%" || (set "WHY=The system PATH could not be changed." & goto fail)
 if exist "%ProgramData%\SBHA\config.toml" (
   echo Existing settings are kept.
+  "%DST%\sbha.exe" setup --if-missing || (set "WHY=Setup was not completed." & goto fail)
 ) else (
-  "%DST%\sbha.exe" configure || (set "WHY=Configuration was not completed." & goto fail)
+  "%DST%\sbha.exe" setup || (set "WHY=Setup was not completed." & goto fail)
 )
-"%DST%\sbha.exe" web-port --if-missing || (set "WHY=The web page port could not be saved." & goto fail)
-"%DST%\sbha.exe" set-password --if-missing || (set "WHY=The web page password could not be saved." & goto fail)
 "%DST%\sbha.exe" install-service || (set "WHY=The background service could not be started." & goto fail)
 "%DST%\sbha.exe" app-entry add || (set "WHY=SBHA could not be added to the installed apps." & goto fail)
 "%SYS%\ping.exe" -n 15 127.0.0.1 >nul

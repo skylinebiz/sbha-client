@@ -1,14 +1,27 @@
-//! Everything that differs between Windows and Linux.
+//! Everything that differs between Windows, Linux and macOS.
 
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub use self::windows::*;
 
-#[cfg(not(windows))]
+#[cfg(unix)]
 mod unix;
-#[cfg(not(windows))]
+#[cfg(unix)]
 pub use self::unix::*;
+
+#[cfg(all(unix, not(target_os = "macos")))]
+mod linux;
+#[cfg(all(unix, not(target_os = "macos")))]
+pub use self::linux::*;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+pub use self::macos::*;
+/// Reads the answers of Apple's tools; tested on every system.
+#[cfg(any(target_os = "macos", test))]
+mod macos_text;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Volume {

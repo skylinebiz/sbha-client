@@ -65,6 +65,7 @@ fn help() -> String {
         "SkylineBiz Health Agent (SBHA) {}\n\n\
          Usage: sbha <command> [options]\n\n\
          Commands:\n\
+         \x20 setup                Ask for the web page port, central server and organization\n\
          \x20 configure            Ask for all settings (or use the setting options below)\n\
          \x20 set-password         Set the password for changing settings on the web page\n\
          \x20 limits               Own limits for one disk, drive, backup, service, ...\n\
@@ -83,7 +84,7 @@ fn help() -> String {
          \x20 --json               status: machine-readable output\n\
          \x20 --dry-run            install-service / uninstall-service: only show the steps\n\
          \x20 --non-interactive    configure: ask nothing\n\
-         \x20 --if-missing         set-password, web-port: ask only when it is needed\n\
+         \x20 --if-missing         setup, set-password, web-port: ask only when it is needed\n\
          \x20 --pause              Wait for Enter before closing\n\
          \x20 --version, --help\n\n\
          Exit codes of status: 0 healthy, 1 critical, 2 warnings only\n",
@@ -188,6 +189,7 @@ fn dispatch(args: &Args) -> i32 {
             0
         }
         "configure" => done(crate::configure::command(args, &paths)),
+        "setup" => done(crate::configure::setup(args, &paths)),
         "set-password" => done(crate::configure::set_password(args, &paths)),
         "limits" => done(crate::configure::limits(args, &paths)),
         "web-port" => done(crate::configure::web_port(args, &paths)),
@@ -219,7 +221,7 @@ fn dispatch(args: &Args) -> i32 {
 fn menu(args: &Args, paths: &Paths) -> i32 {
     loop {
         println!("\nSkylineBiz Health Agent (SBHA) {}\n", env!("CARGO_PKG_VERSION"));
-        println!("  1) Configure\n  2) Status\n  3) Web page password\n  4) Own limits for single disks, drives and others\n  5) Web page port\n  0) Exit\n");
+        println!("  6) Connect to a central server\n  1) Configure\n  2) Status\n  3) Web page password\n  4) Own limits for single disks, drives and others\n  5) Web page port\n  0) Exit\n");
         match ask("Choose: ").as_deref() {
             Some("1") => {
                 done(crate::configure::command(args, paths));
@@ -236,8 +238,11 @@ fn menu(args: &Args, paths: &Paths) -> i32 {
             Some("5") => {
                 done(crate::configure::web_port(args, paths));
             }
+            Some("6") => {
+                done(crate::configure::setup(args, paths));
+            }
             Some("0") | None => return 0,
-            _ => println!("Please type a number from 0 to 5."),
+            _ => println!("Please type a number from 0 to 6."),
         }
     }
 }
@@ -377,10 +382,23 @@ pub fn render(s: &Snapshot, note: &str, service: String) -> String {
             Some(p) => format!("  Last push:  {} FAILED: {}\n  Last success: {}\n", crate::util::fmt_time(p.at), p.error, k.last_success.as_deref().unwrap_or("never")),
         };
     } else {
-        o += "  Not configured. Run \"sbha configure\" to receive alerts.\n";
+        o += "  Not used. To send alerts there: sbha configure\n";
+    }
+    let c = &s.server;
+    o += "\nCENTRAL SERVER\n";
+    if c.configured {
+        o += &format!("  Server:       {}\n  Organization: {}\n  State:        {}\n", c.url, c.organization, crate::central::words(c));
+        if let Some(p) = &c.last {
+            o += &format!("  Last report:  {} {}\n", crate::util::fmt_time(p.at), if p.ok { "delivered".into() } else { format!("FAILED: {}", p.error) });
+        }
+        if c.queued > 0 {
+            o += &format!("  Kept to send: {} readings\n", c.queued);
+        }
+    } else {
+        o += "  Not used. To connect this computer: sbha setup\n";
     }
     if !s.confirmed_failures.is_empty() {
-        o += "\nCONFIRMED FAILURES (reported to Uptime Kuma)\n";
+        o += "\nCONFIRMED FAILURES (reported)\n";
         for f in &s.confirmed_failures {
             o += &format!("  {f}\n");
         }

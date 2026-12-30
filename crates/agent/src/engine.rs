@@ -97,6 +97,9 @@ pub struct State {
     pub drift: Option<(f64, i64)>,
     pub last_push: Option<Push>,
     pub last_push_ok: Option<i64>,
+    pub server_seq: i64,
+    pub server_queued: usize,
+    pub server_last: Option<Push>,
     pub reboot_pending_since: Option<i64>,
     pub reboots: Vec<i64>,
     pub last_seen: i64,
@@ -185,6 +188,10 @@ pub struct Snapshot {
     pub results: Results,
     pub confirmed_failures: Vec<String>,
     pub kuma: KumaInfo,
+    #[serde(default)]
+    pub os: String,
+    #[serde(default)]
+    pub server: crate::central::Info,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -203,9 +210,11 @@ pub fn snapshot(cfg: &Config, state: &State, results: Results, at: i64) -> Snaps
     Snapshot {
         version: env!("CARGO_PKG_VERSION").into(),
         web: cfg.ui.bind.clone(),
-        name: cfg.agent.name.clone(),
+        name: crate::central::name_of(cfg),
         at,
         time: fmt_time(at),
+        os: crate::platform::os_name(),
+        server: Default::default(),
         verdict: match worst {
             Status::Critical => "CRITICAL",
             Status::Warn => "WARNING",
@@ -273,6 +282,12 @@ impl Paths {
     pub fn snapshot(&self) -> PathBuf {
         self.beside("status.json")
     }
+    pub fn identity(&self) -> PathBuf {
+        self.beside("server.json")
+    }
+    pub fn queue(&self) -> PathBuf {
+        self.beside("server-queue.jsonl")
+    }
     pub fn log(&self) -> PathBuf {
         self.beside("sbha.log")
     }
@@ -286,6 +301,7 @@ pub struct Engine {
     last_cpu: Option<(CpuTimes, Instant)>,
     memory: Vec<f64>,
     push_enabled: bool,
+    central: crate::central::Central,
 }
 
 fn active_now(cfg: &Config) -> bool {
@@ -312,7 +328,7 @@ fn pause(d: Duration) -> bool {
 impl Engine {
     pub fn new(paths: Paths, push_enabled: bool) -> Engine {
         let state = State::load(&paths.state());
-        Engine { paths, cfg: Config::default(), cfg_error: String::new(), state, last_cpu: None, memory: vec![], push_enabled }
+        Engine { paths, cfg: Config::default(), cfg_error: String::new(), state, last_cpu: None, memory: vec![], push_enabled, central: Default::default() }
     }
 
     /// A broken edit must not stop monitoring: keep the last good settings.
@@ -380,7 +396,9 @@ impl Engine {
         let ctx = self.context();
         let mut r = checks::run_all(&self.cfg, &ctx);
         self.state.note_disks(&mut r, ctx.now);
-        snapshot(&self.cfg, &self.state, r, ctx.now)
+        let mut s = snapshot(&self.cfg, &self.state, r, ctx.now);
+        s.server = crate::central::info(&self.cfg, &self.paths, &self.state);
+        s
     }
 
     pub fn cycle(&mut self) {
@@ -394,7 +412,13 @@ impl Engine {
         }
         self.state.last_seen = now();
         self.state.last_uptime = platform::uptime_seconds();
-        let snap = snapshot(&self.cfg, &self.state, r, ctx.now);
+        let mut snap = snapshot(&self.cfg, &self.state, r, ctx.now);
+        if self.push_enabled {
+            let label = |id: &String| cut(self.state.last_labels.get(id).unwrap_or(id), 280);
+            let down = self.state.debounce.0.iter().filter(|(_, t)| t.down).map(|(id, _)| (id.clone(), label(id))).collect();
+            self.central.report(&self.cfg, &self.paths, &mut self.state, &snap, &down, !active_now(&self.cfg));
+        }
+        snap.server = crate::central::info(&self.cfg, &self.paths, &self.state);
         if self.push_enabled {
             self.state.clean_stop = STOP.load(Ordering::Relaxed);
             self.state.save(&self.paths.state());
@@ -493,8 +517,8 @@ impl Engine {
     pub fn run(&mut self) {
         self.reload();
         log(&format!("SkylineBiz Health Agent {} started", env!("CARGO_PKG_VERSION")));
-        if self.cfg.kuma.url.is_empty() {
-            log("no Uptime Kuma push URL is configured: checks run, but nobody is alerted");
+        if self.cfg.kuma.url.is_empty() && !self.cfg.server.on() {
+            log("no central server and no Uptime Kuma push URL are configured: checks run, but nobody is alerted");
         }
         if self.push_enabled && self.state.note_start(now(), platform::uptime_seconds()) {
             log("the computer restarted without a normal shutdown");

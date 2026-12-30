@@ -1,12 +1,10 @@
 # SkylineBiz Health Agent (SBHA)
 
-> **Being rebuilt as `sbha-client`.** Version 0.2.0 will also report to a central
-> server, [sbha-server](https://github.com/skylinebiz/sbha-server), and add macOS.
-> Until it is released there are no downloads here.
+> **0.2.0 is in development.** The code here works, but there are no downloads yet.
 
 **Know that a computer is failing while there is still time to fix it calmly.**
 
-SBHA is a small open-source service that watches a computer around the clock, hard disk health first, and reports to your own [Uptime Kuma](https://github.com/louislam/uptime-kuma) server.
+SBHA is a small open-source service that watches a computer around the clock, hard disk health first, and reports to a central server ([sbha-server](https://github.com/skylinebiz/sbha-server)), to your own [Uptime Kuma](https://github.com/louislam/uptime-kuma), or to both.
 
 ## Why SBHA exists
 
@@ -79,7 +77,16 @@ sbha configure --disk-health-strict yes --disk-health-min-percent 80 --disk-heal
 
 Do not use such high limits for SSDs, where normal wear would cross them. The percentage is an engineering estimate, not a promise.
 
-## How alerting works
+## The central server
+
+With [sbha-server](https://github.com/skylinebiz/sbha-server), all computers of an organization are on one page, with graphs, alerts and an inventory of the disks. It is optional: without it, SBHA works alone or with Uptime Kuma.
+
+- **Joining:** the setup asks for the server's address and the organization's name. The computer then waits there until an administrator of the organization accepts it. A short code, shown on both sides, proves that it is the right computer. Until then the server stores nothing about its health.
+- **What is sent:** the check results shown by `sbha status`, including disk models and serial numbers. Never passwords, files or the Kuma URL.
+- **Offline:** readings are kept on the computer, about a month at the usual interval, and sent when the server can be reached again.
+- **What the server can change:** limits, and which checks run. Nothing else: no commands, programs, addresses, names or passwords. The computer itself enforces this and writes every change to its log. `sbha configure --server-changes no` refuses changes altogether.
+
+## How alerting with Uptime Kuma works
 
 1. **A confirmed failure is reported at once.** When a check fails 3 times in a row, SBHA tells Kuma "down", with the reason. Two passes in a row bring it back "up". With the default 5-minute interval, a failure is confirmed 10 minutes after it is first seen.
 2. **Silence is patient.** A computer that is switched off at night or offline for a weekend sends nothing, and that is no alarm. Only 72 hours of total silence is.
@@ -106,7 +113,7 @@ While Kuma cannot be reached, checks continue. The first heartbeat afterwards sa
 
 1. Download `sbha-setup.exe` from the Releases page.
 2. Double-click it.
-3. Answer the questions.
+3. Answer three questions: the port of the web page, the address of the central server, and the name of your organization there. Press Enter at the last one to use no central server.
 
 That is all. Everything SBHA needs is inside. It runs on Windows 7 SP1 and later and on the Windows Server versions of the same age (2008 R2 SP1 and later), 32-bit and 64-bit. Server Core has no browser; use the commands there. See [INSTALL.md](INSTALL.md) for details.
 
@@ -114,7 +121,8 @@ That is all. Everything SBHA needs is inside. It runs on Windows 7 SP1 and later
 
 Change settings whenever you like; they apply from the next check, without a restart.
 
-- **Questions:** `sbha configure`
+- **Central server:** the limits of every computer of your organization
+- **Questions:** `sbha setup` for the three of the installation, `sbha configure` for all
 - **Web page:** `http://127.0.0.1:9717` on the computer itself, with the web page password. The four most used settings come first: disk health, disk temperature, disk space and average CPU. The rest is under **Advanced settings**.
 - **Own limits for one component:** the web page, or `sbha limits`. Example: `sbha limits "space:D:" warn=10 alert=5`
 - **File:** `C:\ProgramData\SBHA\config.toml`, explained in [config.example.toml](examples/config.example.toml)
@@ -128,26 +136,29 @@ sbha configure --non-interactive --name "Jaipur Store 1" --kuma-url <url> --disk
 
 If another program already uses port 9717, the installer suggests a free one. `sbha web-port` changes it later.
 
-The web page answers only on the computer itself. Everyone who uses that computer can look at it, but **changing settings needs the web page password**. The installer asks for one; without a password the page only shows results. An administrator can set or replace it with `sbha set-password`. SBHA stores only a salted hash, and pauses for a minute after five wrong tries. For scripts there is `--ui-password`, but other programs may see it on the command line while it runs.
+The web page answers only on the computer itself. Everyone who uses that computer can look at it, but **changing settings needs the web page password**. Until an administrator sets one with `sbha set-password`, the page only shows results. SBHA stores only a salted hash, and pauses for a minute after five wrong tries. For scripts there is `--ui-password`, but other programs may see it on the command line while it runs.
 
 To hide the results too, set `ui-token`, or switch the page off with `sbha configure --ui no`. If you open the page to the network, use a trusted network only: the connection is not encrypted. The Kuma URL is a secret: SBHA never displays it and masks it in the log.
 
 ## Architecture
 
-One compiled Rust program runs as a Windows service or systemd unit. It only makes outgoing connections, apart from the optional local web page. Disk data comes from the bundled [smartmontools](https://www.smartmontools.org/) `smartctl`, a separate program. That copy is fixed to one version and never updates itself; a newer one arrives with a new SBHA release, when you run the new installer.
+One compiled Rust program runs as a Windows service, systemd unit or launchd daemon. It only makes outgoing connections, apart from the optional local web page. Disk data comes from the bundled [smartmontools](https://www.smartmontools.org/) `smartctl`, a separate program. That copy is fixed to one version and never updates itself; a newer one arrives with a new SBHA release, when you run the new installer.
 
 Git holds only source; programs are on the Releases page. Releases are built locally with `scripts/build-release.sh`, which fetches the bundled smartctl from there and checks it. There is no CI. The Rust version is fixed at 1.77.2, the last that supports Windows 7.
 
-**Linux:** build with `cargo build --release -p sbha --features linux-tls` (needs a C compiler), install smartmontools from your distribution, then run `sbha configure` and `sbha install-service` as root. Linux has had far less testing than Windows.
+**Linux:** build with `cargo build --release -p sbha --features linux-tls` (needs a C compiler), install smartmontools from your distribution, then run `sbha setup` and `sbha install-service` as root. Linux has had far less testing than Windows.
 
-## Roadmap (version 2)
+**macOS:** the same commands; smartmontools comes from Homebrew. The program compiles, and the reading of Apple's tools has unit tests, but **it has not run on a real Mac yet**. It has no CPU temperature or pending-reboot check there.
 
-- History: health trend and event timeline per disk, kept centrally so it survives the disk
+`tests/e2e.mjs` runs the real client against a real test server.
+
+## Roadmap
+
 - Windows temperature, fan and voltage sensors
 - Vendor-specific disk rules, and more side-by-side comparison with Hard Disk Sentinel
 - Windows disk error events, RAID controller status, disk latency, certificate expiry
-- Signed installer; a notice when an update exists (never silent self-updating)
-- macOS
+- Signed installer
+- Remote control within an organization, and signed automatic updates
 
 ## Licence and contributing
 

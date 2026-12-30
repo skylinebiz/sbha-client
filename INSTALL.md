@@ -2,8 +2,11 @@
 
 You need one file, `sbha-setup.exe`, and an administrator password for the computer. It works on Windows 7 SP1 and later, 32-bit and 64-bit, and on Windows Server 2008 R2 SP1 and later.
 
-## 1. Prepare the monitor in Uptime Kuma
+## 1. Prepare
 
+Have the exact name of your organization on the central server ready. Without a central server you need nothing for now.
+
+**Only if you also use Uptime Kuma:**
 Add a monitor with exactly these settings:
 
 | Setting | Value |
@@ -19,19 +22,21 @@ Copy its **Push URL**. The URL is a secret: anyone who has it can send false hea
 1. Double-click `sbha-setup.exe`.
 2. Windows may show a blue "Windows protected your PC" window, because the installer is not signed yet. Click **More info**, then **Run anyway**.
 3. Choose **Yes** when Windows asks for permission.
-4. Answer the questions. Enter the computer's name and the push URL; for everything else you can press Enter to keep the suggested value.
-5. Press Enter to accept the port of the web page. If another program uses it, a free one is suggested.
-6. Choose a password for the web page (at least 8 characters, typed twice; nothing is shown while you type). It is needed to change settings there. Press Enter to skip it; the page then only shows results.
+4. Press Enter to accept the port of the web page. If another program uses it, a free one is suggested.
+5. Press Enter to accept the address of the central server, or type yours.
+6. Type the name of your organization. The installer shows a code. Press Enter instead to use no central server.
 7. The installer starts the service, which from now on starts with Windows, waits for the first check and shows the result. Take a screenshot if you like, then press Enter.
 
-The monitor in Kuma should now be green.
+**Accept the computer:** sign in to the central server as an administrator of the organization. The computer is listed as waiting. Compare the code, then accept it.
+
+**Uptime Kuma:** run `sbha configure --kuma-url <push URL>` as administrator. The monitor should turn green.
 
 ## 3. Check the result
 
 Open a **new** command prompt and type `sbha status`:
 
 ```
-SkylineBiz Health Agent (SBHA) 0.1.3
+SkylineBiz Health Agent (SBHA) 0.2.0
 Computer:  Jaipur Store 1
 Processor: Example CPU 3000, 6 cores, 12 threads
 Time:      2026-12-29 17:13:59
@@ -57,7 +62,8 @@ In an ordinary command prompt you see the service's latest result. For a fresh c
 ## Change settings
 
 - Type `sbha configure`, or
-- open `http://127.0.0.1:9717` on the computer, and enter the web page password to save.
+- change the limits on the central server, or
+- open `http://127.0.0.1:9717` on the computer, and enter the web page password to save. There is none at first: set it with `sbha set-password` as administrator.
 
 The web page is also in the Start menu: **SkylineBiz Health Agent**. If you chose another port, use that one.
 
@@ -71,7 +77,7 @@ To set, replace or recover the web page password, type `sbha set-password` in a 
 
 ## Upgrade
 
-Double-click the new `sbha-setup.exe`. Your settings are kept. If there is no web page password yet, the installer asks for one. (From 0.1.0, disk health limits still at the old 80/90% change to 25/50%, because health is calculated differently now.) To be asked for them again, run `sbha-setup.exe --configure`.
+Double-click the new `sbha-setup.exe`. Your settings are kept. Coming from a version before 0.2.0, it asks once for the central server and the organization. (From 0.1.0, disk health limits still at the old 80/90% change to 25/50%, because health is calculated differently now.) To be asked for them again, run `sbha-setup.exe --configure`.
 
 The bundled smartctl never updates itself. A newer version arrives only with a new SBHA release.
 
@@ -83,6 +89,9 @@ Open **Installed apps** in the Windows settings (older Windows: **Programs and F
 
 | Problem | What to do |
 |---|---|
+| The computer waits on the central server | An administrator of the organization must accept it there. |
+| "There is no organization" | The name must be written as on the server; capitals do not matter. Run `sbha setup` as administrator. |
+| The computer was removed on the server by mistake | Run `sbha setup` as administrator to join again. |
 | Kuma stays grey or red after installing | Run `sbha status` and read "Last push" at the end. |
 | "Kuma refused the heartbeat" | The push URL is wrong, or the monitor is paused in Kuma. Run `sbha configure`. |
 | "the server answered ... but not like Uptime Kuma" | The URL points to something else. Copy the Push URL again. |

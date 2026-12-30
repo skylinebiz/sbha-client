@@ -228,6 +228,72 @@ pub fn web_port(args: &Args, paths: &Paths) -> Result<(), String> {
     Ok(())
 }
 
+/// `sbha setup`: the three questions of an installation. Everything else is
+/// set on the web page or on the central server.
+pub fn setup(args: &Args, paths: &Paths) -> Result<(), String> {
+    if !interactive() && !args.if_missing {
+        return Err("setup needs a terminal. In scripts use: sbha configure --non-interactive --organization <name> [--server-url <address>]".into());
+    }
+    if !allowed(args, interactive(), "setup --pause")? {
+        return Ok(());
+    }
+    web_port(args, paths)?;
+    let mut cfg = load(args, paths)?;
+    // Every file since version 0.2 has this section, so an upgrade asks once.
+    let asked = std::fs::read_to_string(&paths.config).is_ok_and(|t| t.lines().any(|l| l.trim() == "[server]"));
+    if !interactive() || args.if_missing && asked {
+        return Ok(());
+    }
+    let again = "input ended, nothing was saved";
+    println!("\nCentral server: shows all computers of your organization on one page.");
+    loop {
+        let present = if cfg.server.url.is_empty() { crate::central::DEFAULT_URL } else { &cfg.server.url };
+        let a = ask(&format!("Address of the central server [{present}]: ")).ok_or(again)?;
+        match crate::central::normalise_url(if a.is_empty() { present } else { &a }) {
+            Ok(u) => break cfg.server.url = u,
+            Err(e) => println!("  {e}."),
+        }
+    }
+    loop {
+        let present = cfg.server.organization.clone();
+        let hint = if present.is_empty() { "Enter = none, use this computer without a central server".into() } else { format!("{present}, - for none") };
+        let a = ask(&format!("Name of your organization there [{hint}]: ")).ok_or(again)?;
+        let name = match a.as_str() {
+            "" => present,
+            "-" => String::new(),
+            a => a.split_whitespace().collect::<Vec<_>>().join(" "),
+        };
+        cfg.server.organization = name;
+        store(args, paths, &cfg)?;
+        if !cfg.server.on() {
+            println!("No central server. To connect later: sbha setup");
+            break;
+        }
+        let i = crate::central::info(&cfg, paths, &Default::default());
+        if i.state == "waiting" || i.state == "connected" {
+            println!("This computer already belongs to {}: {}.", i.organization, crate::central::words(&i));
+            break;
+        }
+        println!("Connecting...");
+        crate::central::forget(paths);
+        match crate::central::join(&cfg, paths) {
+            Ok(Ok(id)) => {
+                println!("\n  This computer now waits at the organization \"{}\".\n  An administrator must accept it on {}\n  The code there must be:  {}\n", id.organization, id.url, id.pair);
+                break;
+            }
+            Ok(Err(e)) => {
+                println!("  {e}");
+                cfg.server.organization.clear();
+            }
+            Err(e) => {
+                println!("  {e}.\n  The settings are saved; the service tries again by itself.");
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn command(args: &Args, paths: &Paths) -> Result<(), String> {
     let ask_questions = !args.non_interactive && args.settings.is_empty();
     if ask_questions && !interactive() {
@@ -251,7 +317,9 @@ pub fn command(args: &Args, paths: &Paths) -> Result<(), String> {
     let cfg = from_value(v)?;
     store(args, paths, &cfg)?;
     println!("\nSaved: {}\nThe background service uses the new settings from its next check.", paths.config.display());
-    print!("{}", kuma_help(&cfg));
+    if !cfg.kuma.url.is_empty() || !cfg.server.on() {
+        print!("{}", kuma_help(&cfg));
+    }
     if crate::ui::exposed(&cfg) {
         println!("WARNING: other computers can look at the web page without a token. Set ui-token.");
     }
@@ -269,7 +337,7 @@ pub fn kuma_help(cfg: &Config) -> String {
         cfg.kuma_heartbeat_interval(),
         cfg.kuma.silence_grace_hours,
         cfg.kuma.silence_grace_hours,
-        if cfg.kuma.url.is_empty() { "\nWARNING: no Uptime Kuma push URL is set, so nobody will be alerted.\n" } else { "" }
+        if cfg.kuma.url.is_empty() && !cfg.server.on() { "\nWARNING: neither a central server nor Uptime Kuma is set, so nobody will be alerted.\n" } else { "" }
     )
 }
 

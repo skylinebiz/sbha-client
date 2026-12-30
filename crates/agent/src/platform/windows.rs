@@ -53,6 +53,32 @@ pub fn local_time(ts: i64) -> [u16; 6] {
     }
 }
 
+pub fn host_name() -> String {
+    std::env::var("COMPUTERNAME").ok().filter(|n| !n.is_empty()).unwrap_or_else(|| "computer".into())
+}
+
+/// "Windows 11 Pro 24H2 (build 26100)"
+pub fn os_name() -> String {
+    let Some(k) = open_key(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") else { return "Windows".into() };
+    let text = os_text(&reg_text(k, "ProductName"), &reg_text(k, "DisplayVersion"), &reg_text(k, "CurrentBuildNumber"));
+    unsafe { RegCloseKey(k) };
+    text
+}
+
+/// Windows 11 still calls itself "Windows 10" in the registry.
+fn os_text(product: &str, version: &str, build: &str) -> String {
+    let n: u32 = build.parse().unwrap_or(0);
+    let product = if n >= 22000 { product.replacen("Windows 10", "Windows 11", 1) } else { product.to_string() };
+    let mut out = if product.is_empty() { "Windows".into() } else { product };
+    if !version.is_empty() {
+        out += &format!(" {version}");
+    }
+    if n > 0 {
+        out += &format!(" (build {n})");
+    }
+    out
+}
+
 /// Physical processors with their names. They cannot change while Windows runs.
 pub fn processors() -> Vec<Cpu> {
     static ONCE: std::sync::OnceLock<Vec<Cpu>> = std::sync::OnceLock::new();
@@ -715,6 +741,14 @@ pub fn open_browser(url: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_11_is_named_correctly() {
+        assert_eq!(os_text("Windows 10 Pro", "24H2", "26100"), "Windows 11 Pro 24H2 (build 26100)");
+        assert_eq!(os_text("Windows Server 2022 Standard", "21H2", "20348"), "Windows Server 2022 Standard 21H2 (build 20348)");
+        assert_eq!(os_text("", "", ""), "Windows");
+        assert!(os_name().starts_with("Windows") && !host_name().is_empty());
+    }
 
     #[test]
     fn path_editing_is_exact_and_reversible() {

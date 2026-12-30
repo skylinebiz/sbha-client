@@ -5,7 +5,7 @@
 # Settings that are left out keep the default shown here.
 
 [agent]
-name = ""                     # shown in "sbha status" and the web page
+name = ""                     # empty = the network name of the computer
 interval_seconds = 300        # time between checks and heartbeats
 fail_cycles = 3               # failures in a row before Kuma is told "down"
 pass_cycles = 2               # passes in a row before Kuma is told "up" again
@@ -16,6 +16,11 @@ active_end = "22:00"
 [kuma]
 url = ""                      # https://your-kuma-server/api/push/XXXXXXXX (secret)
 silence_grace_hours = 72      # 48-72; Kuma "Heartbeat Interval" = hours x 3600
+
+[server]                      # central server (sbha-server)
+url = "https://sbha.adrk.in"
+organization = ""             # as written on the server; empty = no central server
+allow_changes = true          # limits may be changed there (never anything else)
 
 [disk_health]                 # Hard disk health
 enabled = true
