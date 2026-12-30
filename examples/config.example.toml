@@ -1,0 +1,130 @@
+# SkylineBiz Health Agent (SBHA) - every setting, with its default value.
+#
+# Windows: C:\ProgramData\SBHA\config.toml     Linux: /etc/sbha/config.toml
+# Changes apply at the next check cycle; no restart is needed.
+# Settings that are left out keep the default shown here.
+
+[agent]
+name = ""                     # shown in "sbha status" and the web page
+interval_seconds = 300        # time between checks and heartbeats
+fail_cycles = 3               # failures in a row before Kuma is told "down"
+pass_cycles = 2               # passes in a row before Kuma is told "up" again
+active_hours_enabled = false  # true: hold back "down" outside these hours
+active_start = "09:00"
+active_end = "22:00"
+
+[kuma]
+url = ""                      # https://your-kuma-server/api/push/XXXXXXXX (secret)
+silence_grace_hours = 72      # 48-72; Kuma "Heartbeat Interval" = hours x 3600
+
+[disk_health]                 # Hard disk health
+enabled = true
+critical_percent = 25         # health is calculated like Hard Disk Sentinel
+warn_percent = 50
+strict = false                # true: its "more strict" method, for servers
+temperature_enabled = true
+temperature_warn_c = 50
+temperature_critical_c = 60
+smart_required = false        # true: unreadable disk health is a failure
+smartctl_path = ""            # empty = the smartctl that comes with SBHA
+
+[disk_free]                   # fails if EITHER the % or the GB limit is broken
+enabled = true
+critical_percent = 10
+critical_gb = 20
+warn_percent = 15
+warn_gb = 50
+exclude = []                  # e.g. ["E:"]
+# On volumes smaller than 32 GB only the % limits are used.
+
+[volume_writable]             # a volume that became read-only is a failure
+enabled = true
+
+[cpu]                         # average over the whole interval
+enabled = true
+warn_percent = 85
+critical_percent = 95
+
+[memory]
+enabled = true
+warn_percent = 85
+critical_percent = 95
+
+[swap]                        # Windows pagefile / Linux swap
+enabled = true
+warn_percent = 50
+critical_percent = 80
+
+[system_temperature]          # Linux only in version 1
+enabled = true
+warn_c = 80
+critical_c = 95
+
+[backup]
+enabled = false
+path = ''                     # file or folder, e.g. 'D:\Backups' (single quotes); several: 'D:\A;E:\B'
+warn_hours = 20
+critical_hours = 26
+
+[clock]
+enabled = true
+url = ""                      # empty = compare with the Uptime Kuma server
+warn_seconds = 60
+critical_seconds = 300
+
+[pending_reboot]
+enabled = true
+critical_after_days = 0       # 0 = only ever a warning
+
+[antivirus]                   # any product
+enabled = true
+max_signature_age_days = 7
+critical = false              # true: a problem is a failure, not a warning
+
+[ups]                         # only matters while running on battery
+enabled = true
+warn_percent = 50
+critical_percent = 30
+
+[processes]                   # e.g. names = ["tally.exe", "mysqld.exe"]
+enabled = true
+names = []
+
+[services]                    # Windows service names, e.g. ["MySQL80"]
+enabled = true
+names = []
+
+[ports]                       # e.g. ["3306", "192.168.1.5:80"]
+enabled = true
+names = []
+
+[http]                        # e.g. ["http://127.0.0.1/pos/"]
+enabled = true
+names = []
+
+[lan]                         # local gateway and DNS
+enabled = false
+critical = false
+dns_host = ""                 # empty = the Uptime Kuma server's name
+
+[internet]                    # information only, never a failure
+enabled = true
+targets = ["1.1.1.1:443", "8.8.8.8:53"]
+
+[unexpected_reboot]
+enabled = true
+
+[ui]                          # local web page
+enabled = true
+bind = "127.0.0.1:9717"
+password = ""                 # for changing settings; do not type it here, use: sbha set-password
+token = ""                    # needed even to look; set it before using a non-localhost address
+
+# Own limits for one component; "sbha limits" lists the names and writes this.
+# What is left out uses the shared limit above.
+# [[limits]]
+# item = "space:D:"             # also disk:<serial>, disk_temp:<serial>, backup:<path>, service:<name>, ...
+# warn = 10
+# alert = 5
+# only_warn = false             # true: never an alert
+# ignore = false                # true: not checked at all

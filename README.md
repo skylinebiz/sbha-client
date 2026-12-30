@@ -1,0 +1,156 @@
+# SkylineBiz Health Agent (SBHA)
+
+> **Being rebuilt as `sbha-client`.** Version 0.2.0 will also report to a central
+> server, [sbha-server](https://github.com/skylinebiz/sbha-server), and add macOS.
+> Until it is released there are no downloads here.
+
+**Know that a computer is failing while there is still time to fix it calmly.**
+
+SBHA is a small open-source service that watches a computer around the clock, hard disk health first, and reports to your own [Uptime Kuma](https://github.com/louislam/uptime-kuma) server.
+
+## Why SBHA exists
+
+Businesses are often frightened into buying heavy, expensive servers. Unless you are running something as time-critical as a rocket, you do not need one for a PHP application, a billing system or a shop's point of sale.
+
+Ordinary hard disks, SSDs and memory are good, and they run reliably for years. The real risk is that nobody is watching them, so when one does wear out, it takes the business by surprise.
+
+Server parts die too, and their replacements come at server prices. RAID arrays, hot spares and cloned disks waiting to take over solve a problem most small businesses do not have. What they need is an early warning: disk health dropping, temperature climbing, space running out. Then the disk can be cloned and swapped for a normal part, at a normal price, on a day that suits you.
+
+SBHA gives you that warning. It is not a crystal ball: some disks die without any sign, so keep your backups.
+
+## What it monitors
+
+**Hard disk health** is the headline check. For every physical disk SBHA shows a health percentage, calculated like Hard Disk Sentinel, with the reason for every reduction, plus temperature, bad sectors and their growth, SSD wear, powered-on hours and an estimate of the remaining life.
+
+| Check | Catches | Default |
+|---|---|---|
+| **Hard disk health** | A dying disk | Alert below 25%, warn below 50% |
+| Disk temperature | Overheating disk | Warn 50 °C, alert 60 °C |
+| Free space, per volume | Full disk | Alert below 10% **or** 20 GB; warn below 15% or 50 GB |
+| Volume writable | Volume turned read-only | Alert |
+| CPU, average over the interval | Runaway program | Warn 85%, alert 95% |
+| Memory | Memory running out | Warn 85%, alert 95% |
+| Pagefile / swap | Memory thrashing | Warn 50%, alert 80% |
+| System temperature | Overheating | Warn 80 °C, alert 95 °C (Linux only) |
+| Clock | Wrong billing timestamps | Warn 60 s, alert 300 s |
+| Pending reboot | Half-installed updates | Warn |
+| Antivirus, any product | No antivirus on, or its definitions out of date | Warn |
+| UPS / battery | Power cut, battery draining | On battery: warn below 50%, alert below 30% |
+| Unexpected reboots | Power or hardware trouble | Warn at 3 in 24 hours |
+| Programs, Windows services, ports, web addresses | Point of sale or database stopped | Off until you list them; then alert |
+| Backup freshness | Backup job stopped | Off until you set a path; warn 20 h, alert 26 h |
+| Local gateway and DNS | Network trouble in the shop | Off; warn |
+| Internet | Information only | Never alerts |
+
+Every check can be switched off and every limit changed. **Each disk, drive, sensor, service, port, web address and backup is checked separately and can have limits of its own**, for example a stricter temperature for one old hard disk. Volumes smaller than 32 GB, such as recovery partitions, are judged by percentage only. Cloud and network drives are ignored.
+
+SBHA knows no antivirus by name. It asks the Windows Security Center, where every product registers itself. Windows Server has no Security Center; there SBHA asks Microsoft Defender and looks for the file-scanning driver that every antivirus must load. That shows that an antivirus is running, but not whether its definitions are current or its protection was paused.
+
+## How health is scored
+
+SBHA calculates health the way [Hard Disk Sentinel documents it](https://www.hdsentinel.com/help/en/52_cond.html), so the two should normally show the same number. SBHA is an independent program and is not connected with Hard Disk Sentinel.
+
+**Hard disks** start at 100%. Each kind of problem takes away a percentage, up to a limit, and what remains is multiplied:
+
+| Problem | Default method: per unit, at most | Strict method: per unit, at most |
+|---|---|---|
+| Reallocated sectors (5) | 1%, 70% | 6%, 60% |
+| Seek errors (7) | 0.5%, 20% | 2%, 20% |
+| Spin retries (10) | 3%, 60% | 6%, 40% |
+| Reallocation events (196) | 0.6%, 30% | 4%, 30% |
+| Pending sectors (197) | 0.6%, 48% | 4%, 30% |
+| Offline-uncorrectable sectors (198) | 1%, 70% | 6%, 60% |
+
+For example, 2 reallocated sectors leave 98%. With 5 pending sectors as well, 98% × 97% = 95%.
+
+**SSDs and NVMe disks** start at their remaining write life instead of 100%: a disk that has used 31% of its rated life shows 69%. If less spare area than life remains, the spare area counts. Any of the problems above reduce it further.
+
+**0%** means the disk itself reports that it is failing: SMART status FAILED, or an NVMe critical warning other than temperature.
+
+So a lower number on an SSD is usually normal wear, not a fault. `sbha status` shows the reason for every reduction. Temperature has its own check. CRC errors, error-log entries and reported uncorrectable errors are listed under "Also seen", but do not change the percentage.
+
+Hard Disk Sentinel does not publish everything. SBHA counts NVMe media errors like offline-uncorrectable sectors, which is our own choice, and special rules for particular disk models may still give a different number.
+
+The default limits are also Hard Disk Sentinel's: warning below 50%, alert below 25%. **A few bad sectors on a hard disk therefore lower the number only slightly and do not alert.** To hear about them early, use the strict method or higher limits on computers with hard disks:
+
+```
+sbha configure --disk-health-strict yes --disk-health-min-percent 80 --disk-health-warn-percent 90
+```
+
+Do not use such high limits for SSDs, where normal wear would cross them. The percentage is an engineering estimate, not a promise.
+
+## How alerting works
+
+1. **A confirmed failure is reported at once.** When a check fails 3 times in a row, SBHA tells Kuma "down", with the reason. Two passes in a row bring it back "up". With the default 5-minute interval, a failure is confirmed 10 minutes after it is first seen.
+2. **Silence is patient.** A computer that is switched off at night or offline for a weekend sends nothing, and that is no alarm. Only 72 hours of total silence is.
+
+Warnings travel inside the normal heartbeat and never raise an alarm. Something SBHA cannot read is "unknown", which is never treated as bad.
+
+Use exactly these settings for the monitor in Uptime Kuma:
+
+| Setting | Value |
+|---|---|
+| Monitor Type | Push |
+| Heartbeat Interval | **259200** (72 hours × 3600) |
+| Retries | **0** |
+
+If you change the silence grace (48 to 72 hours), use hours × 3600. A heartbeat looks like this:
+
+```
+OK | Disk0 96% 41C | free 132GB | CPU 23% RAM 61%
+```
+
+While Kuma cannot be reached, checks continue. The first heartbeat afterwards says how long contact was lost and what failed meanwhile.
+
+## Windows quick start
+
+1. Download `sbha-setup.exe` from the Releases page.
+2. Double-click it.
+3. Answer the questions.
+
+That is all. Everything SBHA needs is inside. It runs on Windows 7 SP1 and later and on the Windows Server versions of the same age (2008 R2 SP1 and later), 32-bit and 64-bit. Server Core has no browser; use the commands there. See [INSTALL.md](INSTALL.md) for details.
+
+## Configuration
+
+Change settings whenever you like; they apply from the next check, without a restart.
+
+- **Questions:** `sbha configure`
+- **Web page:** `http://127.0.0.1:9717` on the computer itself, with the web page password. The four most used settings come first: disk health, disk temperature, disk space and average CPU. The rest is under **Advanced settings**.
+- **Own limits for one component:** the web page, or `sbha limits`. Example: `sbha limits "space:D:" warn=10 alert=5`
+- **File:** `C:\ProgramData\SBHA\config.toml`, explained in [config.example.toml](examples/config.example.toml)
+- **Script:**
+
+```
+sbha configure --non-interactive --name "Jaipur Store 1" --kuma-url <url> --disk-free-min-gb 100
+```
+
+`sbha --help` lists every option. `sbha status` checks everything immediately; `--json` is for scripts. Its exit code is 0 for healthy, 1 for critical and 2 for warnings only.
+
+If another program already uses port 9717, the installer suggests a free one. `sbha web-port` changes it later.
+
+The web page answers only on the computer itself. Everyone who uses that computer can look at it, but **changing settings needs the web page password**. The installer asks for one; without a password the page only shows results. An administrator can set or replace it with `sbha set-password`. SBHA stores only a salted hash, and pauses for a minute after five wrong tries. For scripts there is `--ui-password`, but other programs may see it on the command line while it runs.
+
+To hide the results too, set `ui-token`, or switch the page off with `sbha configure --ui no`. If you open the page to the network, use a trusted network only: the connection is not encrypted. The Kuma URL is a secret: SBHA never displays it and masks it in the log.
+
+## Architecture
+
+One compiled Rust program runs as a Windows service or systemd unit. It only makes outgoing connections, apart from the optional local web page. Disk data comes from the bundled [smartmontools](https://www.smartmontools.org/) `smartctl`, a separate program. That copy is fixed to one version and never updates itself; a newer one arrives with a new SBHA release, when you run the new installer.
+
+Git holds only source; programs are on the Releases page. Releases are built locally with `scripts/build-release.sh`, which fetches the bundled smartctl from there and checks it. There is no CI. The Rust version is fixed at 1.77.2, the last that supports Windows 7.
+
+**Linux:** build with `cargo build --release -p sbha --features linux-tls` (needs a C compiler), install smartmontools from your distribution, then run `sbha configure` and `sbha install-service` as root. Linux has had far less testing than Windows.
+
+## Roadmap (version 2)
+
+- History: health trend and event timeline per disk, kept centrally so it survives the disk
+- Windows temperature, fan and voltage sensors
+- Vendor-specific disk rules, and more side-by-side comparison with Hard Disk Sentinel
+- Windows disk error events, RAID controller status, disk latency, certificate expiry
+- Signed installer; a notice when an update exists (never silent self-updating)
+- macOS
+
+## Licence and contributing
+
+SBHA is [Apache-2.0](LICENSE). smartmontools keeps its own licence, GPL-2.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Issues and pull requests are welcome; please run `cargo test` first.
+
+Made by [SkylineBiz Private Limited](https://skylinebiz.in), Jaipur.

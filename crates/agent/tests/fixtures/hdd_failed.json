@@ -1,0 +1,86 @@
+{
+ "device": {
+  "name": "/dev/sda",
+  "type": "ata",
+  "protocol": "ATA"
+ },
+ "model_name": "Example HDD 1TB",
+ "serial_number": "TEST-HDD",
+ "user_capacity": {
+  "bytes": 1000204886016
+ },
+ "rotation_rate": 7200,
+ "smart_status": {
+  "passed": false
+ },
+ "ata_smart_attributes": {
+  "table": [
+   {
+    "id": 5,
+    "name": "Reallocated_Sector_Ct",
+    "value": 100,
+    "worst": 100,
+    "thresh": 10,
+    "raw": {
+     "value": 0,
+     "string": "0"
+    }
+   },
+   {
+    "id": 187,
+    "name": "Reported_Uncorrect",
+    "value": 100,
+    "worst": 100,
+    "thresh": 10,
+    "raw": {
+     "value": 0,
+     "string": "0"
+    }
+   },
+   {
+    "id": 197,
+    "name": "Current_Pending_Sector",
+    "value": 100,
+    "worst": 100,
+    "thresh": 10,
+    "raw": {
+     "value": 0,
+     "string": "0"
+    }
+   },
+   {
+    "id": 198,
+    "name": "Offline_Uncorrectable",
+    "value": 100,
+    "worst": 100,
+    "thresh": 10,
+    "raw": {
+     "value": 0,
+     "string": "0"
+    }
+   },
+   {
+    "id": 199,
+    "name": "UDMA_CRC_Error_Count",
+    "value": 100,
+    "worst": 100,
+    "thresh": 10,
+    "raw": {
+     "value": 0,
+     "string": "0"
+    }
+   }
+  ]
+ },
+ "power_on_time": {
+  "hours": 21034
+ },
+ "temperature": {
+  "current": 36
+ },
+ "ata_smart_error_log": {
+  "summary": {
+   "count": 0
+  }
+ }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "stamp"
+description = "Build tool: embeds the Windows manifest and version info into an exe"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }

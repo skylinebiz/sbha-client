@@ -1,0 +1,47 @@
+[package]
+name = "sbha"
+description = "SkylineBiz Health Agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "sbha"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sbha"
+path = "src/main.rs"
+
+[features]
+# HTTPS on Linux (needs a C compiler at build time). Windows always uses the
+# operating system's own TLS (SChannel) and does not need this.
+linux-tls = ["ureq/tls"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+httpdate = "1"
+pbkdf2 = "0.12"
+sha2 = "0.10"
+getrandom = "0.2"
+tiny_http = "0.12"
+ureq = { version = "2", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
+windows-service = "0.7"
+windows-sys = { version = "0.52", features = [
+  "Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock",
+  "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry",
+  "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time",
+  "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

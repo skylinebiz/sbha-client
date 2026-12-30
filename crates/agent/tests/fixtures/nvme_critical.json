@@ -1,0 +1,34 @@
+{
+ "device": {
+  "name": "/dev/sda",
+  "type": "nvme",
+  "protocol": "NVMe"
+ },
+ "model_name": "Example NVMe 512GB",
+ "serial_number": "TEST-NVME",
+ "user_capacity": {
+  "bytes": 512110190592
+ },
+ "smart_status": {
+  "passed": false
+ },
+ "nvme_smart_health_information_log": {
+  "critical_warning": 1,
+  "temperature": 41,
+  "available_spare": 4,
+  "available_spare_threshold": 10,
+  "percentage_used": 3,
+  "power_on_hours": 9000,
+  "media_errors": 0,
+  "num_err_log_entries": 0
+ },
+ "temperature": {
+  "current": 41
+ },
+ "power_on_time": {
+  "hours": 9000
+ },
+ "nvme_error_information_log": {
+  "table": []
+ }
+}
